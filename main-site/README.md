@@ -40,6 +40,16 @@ every locale.
   only `APP_KEY` changed. Light/dark/time-based mode, classic and hello themes.
   The pre-paint script is `js/prepaint.js`, loaded synchronously in `<head>`
   rather than inline, so the Content-Security-Policy can refuse inline scripts.
+- **Icons**: `js/icons.js`. Inline SVG coloured with `currentColor`, as the
+  theme asks. A link's icon is a featured one (`ICON_CATEGORIES`: Feather,
+  Simple Icons and the original drawings, in `js/icon-data.js`) or any icon
+  from the full Lucide (`lu-<name>`) or Tabler outline (`tb-<name>`)
+  libraries in `js/icon-sets/`. Those are big, so a page imports one only
+  when it shows an icon from it or the editor's picker opens it; the service
+  worker precaches all four files, so they draw offline too. Their labels
+  and search words are English only, since the libraries name their icons
+  in English. Rebuild with `tools/` (`npm run icons`), then bump `VERSION`
+  in `sw.js`.
 - **Font**: Proxima Nova Regular, self hosted at
   `assets/fonts/ProximaNova-Regular.woff2`. Only that weight is declared.
 - **Official bar** (`gftv-official.md`): `js/official-bar.js`, first thing in

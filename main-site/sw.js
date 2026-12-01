@@ -19,7 +19,7 @@
 // visitor's saved pages. A page that has been taken down or deleted is
 // dropped from the saved copies the next time it is fetched.
 
-const VERSION = '2026-11-14.1';
+const VERSION = '2026-11-30.1';
 const PREFIX = 'gftv-onelink-';
 const CACHE = PREFIX + VERSION;
 const SAVED_PAGES = 'onelink-saved-pages-v1';
@@ -69,6 +69,13 @@ const PRECACHE = [
   '/js/theme.js',
   '/js/icons.js',
   '/js/icon-data.js',
+  // The full Lucide and Tabler libraries (about 2.6 MB, 520 KB compressed).
+  // Pages import them only when a link uses one or the icon picker opens
+  // them; saving them here means they draw offline as well.
+  '/js/icon-sets/lucide.js',
+  '/js/icon-sets/lucide-tags.js',
+  '/js/icon-sets/tabler.js',
+  '/js/icon-sets/tabler-tags.js',
   '/js/platforms.js',
   '/js/ui.js',
   '/js/api.js',

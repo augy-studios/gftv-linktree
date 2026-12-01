@@ -388,7 +388,16 @@
             </label>
             <div class="field">
                 <span id="iconLabel" data-i18n="field.link-icon">Icon</span>
+                <div class="icon-picker-tools">
+                    <div class="segmented" role="group" id="iconSetPicker" aria-label="Icon library" data-i18n-attr="aria-label:icon.picker-library">
+                        <button type="button" data-icon-set="featured" aria-pressed="true" data-i18n="icon.picker-featured">Featured</button>
+                        <button type="button" data-icon-set="lu" aria-pressed="false">Lucide</button>
+                        <button type="button" data-icon-set="tb" aria-pressed="false">Tabler</button>
+                    </div>
+                    <input id="iconSearch" type="search" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40" placeholder="Search icons" aria-label="Search icons" aria-describedby="iconStatus" data-i18n-attr="placeholder:icon.picker-search,aria-label:icon.picker-search">
+                </div>
                 <div class="icon-picker-box" id="iconPicker" role="group" aria-labelledby="iconLabel"></div>
+                <p class="field-hint" id="iconStatus" aria-live="polite"></p>
             </div>
             <div class="callout danger" id="linkError" role="alert"></div>
             <div class="actions">

@@ -4,11 +4,13 @@
   "description": "Build-time helpers for OneLink GFTV. Nothing here is deployed.",
   "type": "module",
   "scripts": {
-    "icons": "node make-icon-data.mjs"
+    "icons": "node make-icon-data.mjs && node make-icon-sets.mjs"
   },
   "devDependencies": {
+    "@tabler/icons": "3.54.0",
     "feather-icons": "4.29.2",
     "flag-icons": "7.5.0",
+    "lucide-static": "1.84.0",
     "simple-icons": "16.35.0"
   }
 }

@@ -81,8 +81,9 @@ const PATHS = {
 // The icons a link can use, by picker category. The first twenty names keep
 // their original drawings above; the rest come from icon-data.js (Feather
 // outlines and Simple Icons logos). LINK_ICONS in api/_lib/validate.js is
-// the authority on which names a link may store, and the tests check the two
-// lists agree.
+// the authority on which of these names a link may store, and the tests
+// check the two lists agree. Every Lucide and Tabler icon (ICON_SETS above)
+// may be stored too.
 export const ICON_CATEGORIES = [
   ['general', ['link', 'globe', 'home', 'user', 'users', 'info', 'star', 'heart', 'bookmark', 'award', 'zap', 'smile']],
   ['media', ['video', 'film', 'music', 'headphones', 'mic', 'radio', 'tv', 'camera', 'image']],
@@ -114,16 +115,93 @@ export function brandTitle(name) {
   return null;
 }
 
+// The two full icon libraries, besides the featured set above. A link
+// stores a Lucide icon as "lu-<name>" and a Tabler icon as "tb-<name>"
+// (api/_lib/icon-set-names.js has every one). They are big (Tabler is about
+// 1.3 MB), so a page loads one only when it shows an icon from it, or when
+// the editor's picker opens it. The service worker precaches all four
+// files, so they draw offline too. Rebuild them with tools/make-icon-sets.mjs.
+export const ICON_SETS = {
+  lu: { title: 'Lucide', icons: () => import('./icon-sets/lucide.js'), tags: () => import('./icon-sets/lucide-tags.js') },
+  tb: { title: 'Tabler', icons: () => import('./icon-sets/tabler.js'), tags: () => import('./icon-sets/tabler-tags.js') },
+};
+
+const loadedSets = {};
+const loadingSets = {};
+
+// 'lu' or 'tb' for a name from a full library, or null.
+export function iconSetOf(name) {
+  const match = /^(lu|tb)-[a-z0-9]/.exec(String(name));
+  if (match) {
+    return match[1];
+  }
+  return null;
+}
+
+// Load one library's drawings: { name: drawing }, by the name after the
+// prefix. Loading twice reuses the first load; a failed load (offline before
+// the service worker saved it) can be tried again.
+export function loadIconSet(prefix) {
+  if (!loadingSets[prefix]) {
+    loadingSets[prefix] = ICON_SETS[prefix].icons().then(
+      (module) => {
+        loadedSets[prefix] = module.ICONS;
+        return module.ICONS;
+      },
+      (error) => {
+        delete loadingSets[prefix];
+        throw error;
+      }
+    );
+  }
+  return loadingSets[prefix];
+}
+
+// Load every library that these icon names use, so icon() can draw them.
+export async function loadIconsFor(names) {
+  const prefixes = new Set();
+  for (const name of names) {
+    const prefix = iconSetOf(name);
+    if (prefix) {
+      prefixes.add(prefix);
+    }
+  }
+  await Promise.all([...prefixes].map((prefix) => loadIconSet(prefix)));
+}
+
+// The drawing for a full-library name once its library is loaded, else null.
+function setDrawing(name) {
+  const set = loadedSets[iconSetOf(name)];
+  const key = name.slice(3);
+  if (set && Object.prototype.hasOwnProperty.call(set, key)) {
+    return set[key];
+  }
+  return null;
+}
+
+// A full-library icon's name as words, for its label: "tb-arrow-big-up" is
+// "Arrow big up". The libraries only name their icons in English.
+export function iconSetTitle(name) {
+  const words = String(name).slice(3).replace(/-/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 export function icon(name) {
   const svg = 'viewBox="0 0 24 24" aria-hidden="true" focusable="false"';
   // Logos are filled shapes; everything else is a stroked outline.
   if (isBrand(name)) {
     return `<svg ${svg} fill="currentColor"><path d="${BRANDS[name].path}"/></svg>`;
   }
-  // The drawings above first, then the Feather set.
-  let body = PATHS[name];
-  if (body === null || body === undefined) {
-    body = FEATHER[name];
+  // The drawings above first, then the Feather set, then Lucide and Tabler
+  // (once loaded). All of them are drawn with the same 2 unit round stroke.
+  let body;
+  if (iconSetOf(name)) {
+    body = setDrawing(name);
+  } else {
+    body = PATHS[name];
+    if (body === null || body === undefined) {
+      body = FEATHER[name];
+    }
   }
   if (!body) {
     return '';
@@ -141,12 +219,26 @@ export function flag(code) {
   return '';
 }
 
-// A span holding an icon, for building nodes in code.
+// A span holding an icon, for building nodes in code. An icon from a full
+// library that isn't loaded yet is filled in once it is; one that can't be
+// drawn (an unknown name, or offline before the library was saved) shows
+// the plain link icon instead.
 export function iconNode(name) {
   const span = document.createElement('span');
   span.className = 'icon';
   span.setAttribute('aria-hidden', 'true');
   span.innerHTML = icon(name);
+  const prefix = iconSetOf(name);
+  if (!span.innerHTML && prefix) {
+    const fill = () => {
+      let svg = icon(name);
+      if (!svg) {
+        svg = icon('link');
+      }
+      span.innerHTML = svg;
+    };
+    loadIconSet(prefix).then(fill, fill);
+  }
   return span;
 }
 

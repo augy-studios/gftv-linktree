@@ -14,7 +14,7 @@
 //
 // Not linted (decision 5: only OneLink's own code is rewritten): the shared
 // GFTV spec copies, the translations in assets/i18n/, the vendored libraries
-// (js/vendor/ and onnxruntime in assets/vendor/), the generated icon file,
+// (js/vendor/ and onnxruntime in assets/vendor/), the generated icon files,
 // and the tests.
 
 import js from '@eslint/js';
@@ -80,6 +80,8 @@ export default [
       'js/official-bar.js',
       'js/update-bar.js',
       'js/icon-data.js',
+      'js/icon-sets/',
+      'api/_lib/icon-set-names.js',
       'js/vendor/',
       'assets/vendor/',
       'assets/i18n/',

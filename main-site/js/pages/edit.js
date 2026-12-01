@@ -5,7 +5,7 @@ import '../visitor.js';
 import { t as translate, onChange, getLocale } from '../../assets/i18n/i18n.js';
 import { api, post } from '../api.js';
 import { openModal, closeModal, withBusy, toast, copyText, createElement, formatNumber, formatDate, errorText, setBusy } from '../ui.js';
-import { icon, iconNode, ICON_CATEGORIES, brandTitle, guessIcon } from '../icons.js';
+import { icon, iconNode, ICON_CATEGORIES, ICON_SETS, brandTitle, guessIcon, iconSetOf, iconSetTitle, loadIconSet } from '../icons.js';
 import { PLATFORMS, PLATFORM_CATEGORIES, platformById, matchPlatform, cleanUsername, buildUrl, usernameOk } from '../platforms.js';
 import { qrSvg, downloadQr } from '../qr.js';
 import { showCodes } from '../codes.js';
@@ -409,52 +409,255 @@ function buildLinkTypes() {
   }
 }
 
-// Every icon, grouped by category, with the chosen one pressed. A service
-// logo is labelled with the service's name.
-function renderIconPicker() {
-  const picker = byId('iconPicker');
-  picker.replaceChildren();
-  for (const [category, names] of ICON_CATEGORIES) {
-    const heading = createElement('p', { class: 'icon-category', id: `icons-${category}`, text: translate(`icon.category-${category}`) });
-    const grid = createElement('div', { class: 'icon-picker', role: 'group', 'aria-labelledby': `icons-${category}` });
-    for (const name of names) {
-      const brand = PLATFORMS.find((entry) => {
-        if (entry.icon === name && brandTitle(name)) {
-          return true;
-        }
-        return false;
-      });
-      let label;
-      if (brand) {
-        label = platformName(brand);
-      } else {
-        label = brandTitle(name);
-        if (!label) {
-          label = translate(`icon.${name}`);
-        }
-      }
-      const button = createElement('button', { type: 'button', 'aria-pressed': String(name === chosenIcon), 'aria-label': label, title: label });
-      button.innerHTML = icon(name);
-      button.addEventListener('click', () => {
-        chosenIcon = name;
-        iconTouched = true;
-        renderIconPicker();
-        const pressed = picker.querySelector('[aria-pressed="true"]');
-        if (pressed !== null && pressed !== undefined) {
-          pressed.focus();
-        }
-      });
-      grid.append(button);
+// The icon picker. "Featured" is the app's own set, grouped by category;
+// "Lucide" and "Tabler" are the full libraries, loaded when first opened
+// and shown ICON_PAGE at a time. The search box filters whichever is shown:
+// the featured set by its labels, the libraries by name and tag (in English,
+// the only language the libraries name their icons in).
+const ICON_PAGE = 120;
+let iconSet = 'featured';
+let iconRender = 0;
+const iconTags = {};
+
+// What the search box holds, as lower-case words.
+function iconQuery() {
+  return byId('iconSearch').value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+// A featured icon's label: a service logo is labelled with the service's
+// name, anything else with its translated name.
+function featuredLabel(name) {
+  const brand = PLATFORMS.find((entry) => {
+    if (entry.icon === name && brandTitle(name)) {
+      return true;
     }
-    picker.append(heading, grid);
+    return false;
+  });
+  if (brand) {
+    return platformName(brand);
   }
-  // Keep the chosen icon in view inside the scrolling box, without moving
-  // the dialog itself.
-  const chosen = picker.querySelector('[aria-pressed="true"]');
-  if (chosen) {
+  const title = brandTitle(name);
+  if (title) {
+    return title;
+  }
+  return translate(`icon.${name}`);
+}
+
+function iconButton(name, label) {
+  const button = createElement('button', { type: 'button', 'data-name': name, 'aria-pressed': String(name === chosenIcon), 'aria-label': label, title: label });
+  button.innerHTML = icon(name);
+  return button;
+}
+
+// Press the chosen icon's button, if it is showing, and keep it in view
+// inside the scrolling box without moving the dialog itself.
+function markChosenIcon({ scroll = false } = {}) {
+  const picker = byId('iconPicker');
+  let chosen = null;
+  for (const button of picker.querySelectorAll('button[data-name]')) {
+    const pressed = button.getAttribute('data-name') === chosenIcon;
+    button.setAttribute('aria-pressed', String(pressed));
+    if (pressed) {
+      chosen = button;
+    }
+  }
+  if (scroll && chosen) {
     picker.scrollTop = chosen.offsetTop - picker.offsetTop - picker.clientHeight / 2 + chosen.offsetHeight / 2;
   }
 }
+
+function renderIconPicker() {
+  iconRender += 1;
+  for (const button of byId('iconSetPicker').querySelectorAll('button')) {
+    button.setAttribute('aria-pressed', String(button.getAttribute('data-icon-set') === iconSet));
+  }
+  if (iconSet === 'featured') {
+    renderFeaturedIcons();
+  } else {
+    renderIconLibrary(iconSet, iconRender);
+  }
+}
+
+// Every featured icon that matches the search, grouped by category.
+function renderFeaturedIcons() {
+  const picker = byId('iconPicker');
+  const query = iconQuery();
+  picker.replaceChildren();
+  let shown = 0;
+  for (const [category, names] of ICON_CATEGORIES) {
+    const grid = createElement('div', { class: 'icon-picker', role: 'group', 'aria-labelledby': `icons-${category}` });
+    for (const name of names) {
+      const label = featuredLabel(name);
+      if (query && !`${label} ${name}`.toLowerCase().includes(query)) {
+        continue;
+      }
+      grid.append(iconButton(name, label));
+    }
+    if (grid.childElementCount === 0) {
+      continue;
+    }
+    shown += grid.childElementCount;
+    const heading = createElement('p', { class: 'icon-category', id: `icons-${category}`, text: translate(`icon.category-${category}`) });
+    picker.append(heading, grid);
+  }
+  let status = '';
+  if (query && shown === 0) {
+    status = translate('icon.picker-none');
+  }
+  byId('iconStatus').textContent = status;
+  markChosenIcon({ scroll: true });
+}
+
+// One library's drawings and search words, loading them the first time.
+async function loadIconLibrary(prefix) {
+  const [icons, tags] = await Promise.all([loadIconSet(prefix), ICON_SETS[prefix].tags()]);
+  iconTags[prefix] = tags.TAGS;
+  return icons;
+}
+
+// A library's names that match the search: exact name first, then names
+// that start with it, then names holding every word, then tag matches.
+function searchIconLibrary(prefix, icons, query) {
+  const names = Object.keys(icons);
+  if (!query) {
+    return names.map((name) => `${prefix}-${name}`);
+  }
+  const words = query.split(' ');
+  const tags = iconTags[prefix];
+  const ranked = [];
+  for (const name of names) {
+    const title = name.replace(/-/g, ' ');
+    let tagWords = '';
+    if (Object.prototype.hasOwnProperty.call(tags, name)) {
+      tagWords = tags[name];
+    }
+    const text = `${title} ${tagWords}`;
+    if (!words.every((word) => text.includes(word))) {
+      continue;
+    }
+    let rank = 3;
+    if (title === query) {
+      rank = 0;
+    } else if (title.startsWith(query)) {
+      rank = 1;
+    } else if (words.every((word) => title.includes(word))) {
+      rank = 2;
+    }
+    ranked.push({ rank, name });
+  }
+  ranked.sort((first, second) => {
+    if (first.rank !== second.rank) {
+      return first.rank - second.rank;
+    }
+    return first.name.localeCompare(second.name);
+  });
+  return ranked.map((entry) => `${prefix}-${entry.name}`);
+}
+
+// A full library, searched, ICON_PAGE icons at a time with a "Show more"
+// button for the rest. renderId drops a render that a newer one replaced
+// while the library was loading.
+async function renderIconLibrary(prefix, renderId) {
+  const picker = byId('iconPicker');
+  const status = byId('iconStatus');
+  let icons;
+  if (!iconTags[prefix]) {
+    picker.replaceChildren();
+    status.textContent = translate('icon.picker-loading');
+  }
+  try {
+    icons = await loadIconLibrary(prefix);
+  } catch {
+    if (renderId === iconRender) {
+      picker.replaceChildren();
+      status.textContent = translate('icon.picker-failed');
+    }
+    return;
+  }
+  if (renderId !== iconRender) {
+    return;
+  }
+
+  const matches = searchIconLibrary(prefix, icons, iconQuery());
+  // The chosen icon goes first when it matches but isn't on the first page.
+  const chosenAt = matches.indexOf(chosenIcon);
+  if (chosenAt >= ICON_PAGE) {
+    matches.splice(chosenAt, 1);
+    matches.unshift(chosenIcon);
+  }
+  const grid = createElement('div', { class: 'icon-picker', role: 'group', 'aria-labelledby': 'iconLabel' });
+  let shown = 0;
+  const more = createElement('button', { class: 'btn btn-small btn-quiet icon-picker-more', type: 'button', text: translate('icon.picker-more') });
+  const showPage = () => {
+    for (const name of matches.slice(shown, shown + ICON_PAGE)) {
+      grid.append(iconButton(name, iconSetTitle(name)));
+    }
+    shown = Math.min(matches.length, shown + ICON_PAGE);
+    more.hidden = shown >= matches.length;
+  };
+  more.addEventListener('click', () => {
+    const next = shown;
+    showPage();
+    const first = grid.children[next];
+    if (first) {
+      first.focus();
+    }
+  });
+  showPage();
+  picker.replaceChildren(grid, more);
+  if (matches.length === 0) {
+    status.textContent = translate('icon.picker-none');
+  } else {
+    status.textContent = translate('icon.picker-found', { count: formatNumber(matches.length), library: ICON_SETS[prefix].title });
+  }
+  markChosenIcon({ scroll: true });
+}
+
+// The library the chosen icon comes from, so editing a link opens on it.
+function iconSetFor(name) {
+  const prefix = iconSetOf(name);
+  if (prefix) {
+    return prefix;
+  }
+  return 'featured';
+}
+
+byId('iconPicker').addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-name]');
+  if (!button) {
+    return;
+  }
+  chosenIcon = button.getAttribute('data-name');
+  iconTouched = true;
+  markChosenIcon();
+});
+
+byId('iconSetPicker').addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-icon-set]');
+  if (!button) {
+    return;
+  }
+  iconSet = button.getAttribute('data-icon-set');
+  byId('iconPicker').scrollTop = 0;
+  renderIconPicker();
+});
+
+let iconSearchTimer = null;
+byId('iconSearch').addEventListener('input', () => {
+  clearTimeout(iconSearchTimer);
+  iconSearchTimer = setTimeout(() => {
+    byId('iconPicker').scrollTop = 0;
+    renderIconPicker();
+  }, 150);
+});
+// Enter in the search box searches; it never saves the link.
+byId('iconSearch').addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    clearTimeout(iconSearchTimer);
+    renderIconPicker();
+  }
+});
 
 function setIconFromLink() {
   if (iconTouched) {
@@ -470,7 +673,7 @@ function setIconFromLink() {
       chosenIcon = guessIcon(byId('linkUrl').value);
     }
   }
-  renderIconPicker();
+  markChosenIcon({ scroll: true });
 }
 
 // The username field's start, end, example and the address it makes.
@@ -615,6 +818,8 @@ function openLinkModal(link = null) {
     byId('linkUsername').value = matched.username;
   }
   renderPlatformFields();
+  iconSet = iconSetFor(chosenIcon);
+  byId('iconSearch').value = '';
   renderIconPicker();
   openModal('linkModal', { initialFocus: byId('linkType') });
 }

@@ -1,6 +1,7 @@
 import './harness.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { checkSlug, sanitizeUrl, hostIsBlocked, normaliseDomain, cleanText, checkPassword, linkHost, lookupUrl, addressBlocked } from '../api/_lib/validate.js';
 import { generateBackupCodes, hashCode, findMatchingCode, encryptSecret, decryptSecret, verifyPassword, hashPassword, parseEncryptionKey } from '../api/_lib/crypto.js';
 import { generateTotpSecret, verifyTotp, totpAt } from '../api/_lib/totp.js';
@@ -136,6 +137,51 @@ test('link icons: the browser and the server agree, and every one draws', async 
   for (const name of icons.LINK_ICONS) {
     assert.ok(icons.icon(name).startsWith('<svg'), name);
     assert.match(name, /^[a-z0-9-]{1,24}$/, `${name} fits the database check`);
+  }
+});
+
+test('Lucide and Tabler: the server knows every name the browser can draw, and nothing else', async () => {
+  const { ICON_SET_NAMES } = await import('../api/_lib/icon-set-names.js');
+  const { checkIcon } = await import('../api/_lib/validate.js');
+  const icons = await import('../js/icons.js');
+  const lucide = (await import('../js/icon-sets/lucide.js')).ICONS;
+  const tabler = (await import('../js/icon-sets/tabler.js')).ICONS;
+  const browserNames = [...Object.keys(lucide).map((n) => `lu-${n}`), ...Object.keys(tabler).map((n) => `tb-${n}`)];
+  assert.deepEqual([...ICON_SET_NAMES].sort(), browserNames.sort());
+  assert.ok(Object.keys(lucide).length > 1000 && Object.keys(tabler).length > 4000, 'the full libraries, not a few');
+
+  // Not drawn until its library is loaded; then every one draws.
+  assert.equal(icons.icon('lu-rocket'), '');
+  await icons.loadIconsFor(['lu-rocket', 'tb-rocket', 'globe']);
+  for (const name of browserNames) {
+    assert.match(name, /^[a-z0-9-]{1,64}$/, `${name} fits migrations/017`);
+    assert.ok(icons.icon(name).startsWith('<svg viewBox="0 0 24 24"'), name);
+    assert.equal(checkIcon(name), name);
+  }
+  for (const drawing of [...Object.values(lucide), ...Object.values(tabler)]) {
+    assert.doesNotMatch(drawing, /<script|<style|<a\b|<image|<use|<foreign|href|style=|\son\w+=|javascript:/i);
+  }
+  for (const bad of ['lu-', 'tb-', 'lu-not-an-icon-zz', 'tb-<script>', 'xx-rocket', 'lu-rocket!']) {
+    assert.equal(checkIcon(bad), 'link', bad);
+    assert.equal(icons.icon(bad), '', bad);
+  }
+  assert.equal(icons.iconSetOf('tb-arrow-big-up'), 'tb');
+  assert.equal(icons.iconSetOf('link'), null);
+  assert.equal(icons.iconSetTitle('tb-arrow-big-up'), 'Arrow big up');
+});
+
+test('Lucide and Tabler: search words belong to real icons, and the service worker saves all four files', async () => {
+  for (const set of ['lucide', 'tabler']) {
+    const { ICONS } = await import(`../js/icon-sets/${set}.js`);
+    const { TAGS } = await import(`../js/icon-sets/${set}-tags.js`);
+    for (const [name, words] of Object.entries(TAGS)) {
+      assert.ok(Object.prototype.hasOwnProperty.call(ICONS, name), `${set} tags ${name}`);
+      assert.match(words, /^[a-z0-9 ]+$/, `${set} ${name}`);
+    }
+  }
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  for (const file of ['lucide.js', 'lucide-tags.js', 'tabler.js', 'tabler-tags.js']) {
+    assert.ok(sw.includes(`'/js/icon-sets/${file}'`), `sw.js precaches ${file}`);
   }
 });
 

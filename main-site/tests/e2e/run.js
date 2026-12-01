@@ -255,6 +255,43 @@ try {
   assert.deepEqual(saved.slice(1), [['https://weibo.com/u/1234567890', 'sinaweibo'], ['https://barq.app/@jianweit', 'barq']]);
   ok('owner adds Weibo and Barq links; a pasted barq.app/@ link becomes the username');
 
+  // Icon picker: the full Lucide and Tabler libraries, searched and paged.
+  await o.click('#addLink');
+  await o.waitForSelector('#linkModal:not(.hidden)');
+  await o.click('#iconSetPicker [data-icon-set="lu"]');
+  await o.waitForSelector('#iconPicker button[data-name^="lu-"]');
+  assert.equal(await o.locator('#iconPicker button[data-name]').count(), 120, 'one page of Lucide at a time');
+  await o.click('.icon-picker-more');
+  assert.equal(await o.locator('#iconPicker button[data-name]').count(), 240, 'Show more adds the next page');
+  await o.click('#iconSetPicker [data-icon-set="tb"]');
+  await o.fill('#iconSearch', 'rocket');
+  await o.waitForSelector('#iconPicker button[data-name="tb-rocket"]');
+  assert.equal(await o.getAttribute('#iconPicker button[data-name]:first-child', 'data-name'), 'tb-rocket', 'the exact name comes first');
+  assert.match(await o.textContent('#iconStatus'), /^Tabler icons found: \d+$/);
+  await o.press('#iconSearch', 'Enter');
+  assert.ok(await o.isVisible('#linkModal:not(.hidden)'), 'Enter in the search box does not save the link');
+  await o.click('#iconPicker button[data-name="tb-rocket"]');
+  assert.equal(await o.getAttribute('#iconPicker button[data-name="tb-rocket"]', 'aria-pressed'), 'true');
+  await o.fill('#iconSearch', 'zzzz-no-such-icon');
+  await o.waitForFunction(() => document.getElementById('iconStatus').textContent === 'No icons match that search.');
+  await o.fill('#linkUrl', 'https://example.com/launch');
+  await o.fill('#linkTitle', 'Launch');
+  await o.screenshot({ path: shot('edit-icon-library') });
+  await o.click('#linkSave');
+  await o.waitForSelector('#linkModal.hidden', { state: 'attached' });
+  const launch = await o.evaluate(() => fetch('/api/me/page').then((r) => r.json()).then((d) => d.page.links.find((l) => l.title === 'Launch')));
+  assert.equal(launch.icon, 'tb-rocket');
+  await o.waitForFunction(() => [...document.querySelectorAll('#linkList .edit-link .title')].some((title) => title.textContent === 'Launch' && title.querySelector('svg')));
+  await o.getByRole('button', { name: 'Edit Launch', exact: true }).click();
+  await o.waitForSelector('#iconPicker button[data-name="tb-rocket"][aria-pressed="true"]');
+  assert.equal(await o.getAttribute('#iconSetPicker [data-icon-set="tb"]', 'aria-pressed'), 'true', 'editing opens on the icon\'s library');
+  await o.click('[data-close-modal="linkModal"]');
+  const iconVisitor = await open(b, '/augy');
+  await iconVisitor.waitForFunction(() => [...document.querySelectorAll('a')].some((link) => link.textContent.includes('Launch') && link.querySelector('svg path')));
+  await iconVisitor.context().close();
+  await o.evaluate((id) => fetch('/api/me/links', { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) }), launch.id);
+  ok('icon picker: Lucide pages by 120, Tabler search finds tb-rocket, it is saved, reopens on Tabler, and draws on the public page');
+
   // The owner's own testimonial speaks to them, not about them.
   await o.click('#tab-profile');
   await o.waitForSelector('#ownQuoteForm');

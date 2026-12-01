@@ -2,6 +2,7 @@
 // browser also shows lives here first; the browser copy is only a courtesy.
 
 import { nameIsUnwelcome } from './name-filter.js';
+import { ICON_SET_NAMES } from './icon-set-names.js';
 
 // The system list from the brief, plus the paths this site itself serves and
 // a few names that would read as GFTV speaking officially.
@@ -398,7 +399,7 @@ export function checkPassword(value) {
   return { ok: true };
 }
 
-// Names from the app's icon set (js/icons.js ICON_CATEGORIES): general icons
+// The featured names from the app's icon set (js/icons.js ICON_CATEGORIES): general icons
 // and service logos. A link stores one of these names, never markup or a URL.
 // The tests check this list and the browser's agree.
 export const LINK_ICONS = new Set([
@@ -432,8 +433,11 @@ export const LINK_ICONS = new Set([
   'steam', 'itchdotio', 'github', 'gitlab',
 ]);
 
+// A link may also store any Lucide icon ("lu-<name>") or Tabler outline
+// icon ("tb-<name>"); the full libraries the editor's picker offers. Names
+// are up to 41 characters, which needs migrations/017_icon_sets.sql.
 export function checkIcon(value) {
-  if (LINK_ICONS.has(value)) {
+  if (LINK_ICONS.has(value) || ICON_SET_NAMES.has(value)) {
     return value;
   }
   return 'link';

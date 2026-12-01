@@ -1561,6 +1561,14 @@ main.home { max-width: none; padding: 0; align-items: stretch; }
   color: var(--text-muted);
 }
 .icon-category:first-child { margin-top: 0.25rem; }
+/* The icon picker's library choice (Featured, Lucide, Tabler) and search. */
+.icon-picker-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; }
+.icon-picker-tools .segmented { margin-bottom: 0; }
+.icon-picker-tools input[type="search"] { flex: 1 1 10rem; min-width: 0; }
+.icon-picker-box > .icon-picker:first-child { margin-top: 0.25rem; }
+.icon-picker-more { display: flex; margin: 0.6rem auto 0.25rem; }
+#iconStatus:empty { display: none; }
+#iconPicker:empty { display: none; }
 /* A long fixed start (www.youtube.com/channel/) would leave no room to type
    on a phone, so the typing area drops under it when it must. */
 .platform-input { flex-wrap: wrap; }

@@ -38,6 +38,11 @@ In the Supabase project that already holds the `gftvhello_` tables, open
 - `016_slug_changes.sql`: owners changing their page name, with the old name
   held for the page for 30 days and sending visitors on. Until it is run,
   the editor does not offer renaming
+- `017_icon_sets.sql`: lets a link's icon name be up to 64 characters, for
+  the Lucide and Tabler icons in the editor's picker (stored as `lu-<name>`
+  and `tb-<name>`, up to 41 characters). Run it **before** deploying the
+  code that adds them; until then, saving a link with one of the longer
+  names fails
 
 **Check:** in **Table Editor** you see the `gftvonelink_` tables, each marked
 **RLS enabled**.

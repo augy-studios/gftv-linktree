@@ -143,6 +143,15 @@ test('links: only http(s), owner order, public view is minimal', async () => {
   assert.equal(list[0].url, 'https://example.com/');
   assert.equal(list[1].icon, 'link', 'unknown icon names fall back');
 
+  // Lucide and Tabler icons are stored by name, even past 24 characters
+  // (migrations/017); a name in neither library falls back.
+  for (const [icon, saved] of [['lu-rocket', 'lu-rocket'], ['tb-brand-google-big-query', 'tb-brand-google-big-query'], ['lu-not-an-icon-zz', 'link']]) {
+    const added = (await b.call(meLinks, { method: 'POST', body: { title: icon, url: 'https://example.com/icons' } })).json.links.at(-1);
+    const edited = (await b.call(meLinks, { method: 'PATCH', body: { id: added.id, icon } })).json.links.find((l) => l.id === added.id);
+    assert.equal(edited.icon, saved, icon);
+    await b.call(meLinks, { method: 'DELETE', body: { id: added.id } });
+  }
+
   list = (await b.call(meLinks, { method: 'PATCH', body: { id: list[2].id, isActive: false } })).json.links;
   list = (await b.call(meLinks, { method: 'POST', body: { action: 'reorder', ids: [list[1].id, list[0].id, list[2].id] } })).json.links;
   assert.deepEqual(list.map((l) => l.title), ['Second', 'First', 'Hidden']);
