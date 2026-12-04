@@ -292,6 +292,101 @@ try {
   await o.evaluate((id) => fetch('/api/me/links', { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) }), launch.id);
   ok('icon picker: Lucide pages by 120, Tabler search finds tb-rocket, it is saved, reopens on Tabler, and draws on the public page');
 
+  // Icon picker: the Animals tab, grouped and searched by name and other names.
+  await o.click('#addLink');
+  await o.waitForSelector('#linkModal:not(.hidden)');
+  await o.click('#iconSetPicker [data-icon-set="an"]');
+  await o.waitForSelector('#iconPicker button[data-name="an-fox"]');
+  assert.equal(await o.locator('#iconPicker .icon-category').count(), 8, 'one heading per group');
+  assert.equal(await o.textContent('#iconPicker .icon-category:first-child'), 'Mammals');
+  assert.ok(await o.locator('#iconPicker button[data-name^="an-"]').count() > 250, 'every animal shows at once');
+  assert.equal(await o.textContent('#iconStatus'), '', 'no count until a search');
+  await o.fill('#iconSearch', 'killer whale');
+  await o.waitForFunction(() => document.querySelectorAll('#iconPicker button[data-name]').length === 1);
+  assert.equal(await o.getAttribute('#iconPicker button[data-name]', 'data-name'), 'an-orca', 'found by another name');
+  assert.equal(await o.textContent('#iconStatus'), 'Animals icons found: 1');
+  await o.fill('#iconSearch', 'dinosaur');
+  await o.waitForSelector('#iconPicker button[data-name="an-t-rex"]');
+  assert.equal(await o.getAttribute('#iconPicker button[data-name="an-t-rex"]', 'aria-label'), 'T-rex');
+  assert.equal(await o.locator('#iconPicker button[data-name="an-fox"]').count(), 0, 'a search hides what does not match');
+  await o.fill('#iconSearch', 'fox');
+  await o.waitForSelector('#iconPicker button[data-name="an-fox"]');
+  await o.click('#iconPicker button[data-name="an-fox"]');
+  assert.equal(await o.getAttribute('#iconPicker button[data-name="an-fox"]', 'aria-pressed'), 'true');
+  await o.fill('#linkUrl', 'https://example.com/fox');
+  await o.fill('#linkTitle', 'Fox');
+  await o.fill('#iconSearch', '');
+  await o.waitForSelector('#iconPicker button[data-name="an-whale"]');
+  await o.screenshot({ path: shot('edit-icon-animals') });
+  await o.click('#linkSave');
+  await o.waitForSelector('#linkModal.hidden', { state: 'attached' });
+  const fox = await o.evaluate(() => fetch('/api/me/page').then((r) => r.json()).then((d) => d.page.links.find((l) => l.title === 'Fox')));
+  assert.equal(fox.icon, 'an-fox');
+  await o.waitForFunction(() => [...document.querySelectorAll('#linkList .edit-link .title')].some((title) => title.textContent === 'Fox' && title.querySelector('svg')));
+  await o.getByRole('button', { name: 'Edit Fox', exact: true }).click();
+  await o.waitForSelector('#iconPicker button[data-name="an-fox"][aria-pressed="true"]');
+  assert.equal(await o.getAttribute('#iconSetPicker [data-icon-set="an"]', 'aria-pressed'), 'true', 'editing opens on the Animals tab');
+  await o.click('[data-close-modal="linkModal"]');
+  const foxVisitor = await open(b, '/augy');
+  await foxVisitor.waitForFunction(() => [...document.querySelectorAll('a')].some((link) => link.textContent.includes('Fox') && link.querySelector('svg path')));
+  await foxVisitor.context().close();
+  await o.evaluate((id) => fetch('/api/me/links', { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) }), fox.id);
+  ok('icon picker: Animals shows 8 groups, finds an-orca by "killer whale", labels T-rex, saves an-fox, reopens on Animals, and draws it on the public page');
+
+  // Icon picker: Lucide Lab, IconOven and UIX. UIX comes in parts, and the
+  // picker and the public page load only the parts their icons are in.
+  const uixParts = new Set();
+  const countUix = (request) => {
+    const match = /\/js\/icon-sets\/uix\/([a-z0-9-]+)\.js$/.exec(new URL(request.url()).pathname);
+    if (match) {
+      uixParts.add(match[1]);
+    }
+  };
+  o.on('request', countUix);
+  await o.click('#addLink');
+  await o.waitForSelector('#linkModal:not(.hidden)');
+  await o.click('#iconSetPicker [data-icon-set="ll"]');
+  await o.waitForSelector('#iconPicker button[data-name^="ll-"] svg');
+  await o.click('#iconSetPicker [data-icon-set="io"]');
+  await o.waitForSelector('#iconPicker button[data-name^="io-"] svg');
+  assert.equal(await o.locator('#iconPicker button[data-name]').count(), 120, 'one page of IconOven at a time');
+  assert.equal(await o.getAttribute('#iconPicker button[data-name^="io-"] svg', 'stroke-width'), '1.5', 'IconOven keeps its thinner stroke');
+  await o.click('#iconSetPicker [data-icon-set="ux"]');
+  await o.waitForSelector('#iconPicker button[data-name^="ux-"] svg');
+  assert.equal(await o.locator('#iconPicker button[data-name]').count(), 120, 'one page of UIX at a time');
+  assert.match(await o.textContent('#iconStatus'), /^UIX icons found: 23,\d{3}$/);
+  assert.ok(uixParts.size <= 2, `the first page loads one or two parts, not all of UIX (${uixParts.size})`);
+  await o.fill('#iconSearch', 'pencil');
+  await o.waitForSelector('#iconPicker button[data-name="ux-pencil"] svg');
+  assert.equal(await o.getAttribute('#iconPicker button[data-name]:first-child', 'data-name'), 'ux-pencil', 'the exact name comes first');
+  await o.click('#iconPicker button[data-name="ux-pencil"]');
+  await o.fill('#linkUrl', 'https://example.com/draw');
+  await o.fill('#linkTitle', 'Draw');
+  await o.screenshot({ path: shot('edit-icon-uix') });
+  await o.click('#linkSave');
+  await o.waitForSelector('#linkModal.hidden', { state: 'attached' });
+  o.off('request', countUix);
+  const draw = await o.evaluate(() => fetch('/api/me/page').then((r) => r.json()).then((d) => d.page.links.find((l) => l.title === 'Draw')));
+  assert.equal(draw.icon, 'ux-pencil');
+  await o.getByRole('button', { name: 'Edit Draw', exact: true }).click();
+  await o.waitForSelector('#iconPicker button[data-name="ux-pencil"][aria-pressed="true"]');
+  assert.equal(await o.getAttribute('#iconSetPicker [data-icon-set="ux"]', 'aria-pressed'), 'true', 'editing opens on the UIX tab');
+  await o.click('[data-close-modal="linkModal"]');
+  const drawVisitor = await open(b, '/augy');
+  const visitorParts = new Set();
+  drawVisitor.on('request', (request) => {
+    const match = /\/js\/icon-sets\/(uix|iconoven)\/([a-z0-9-]+)\.js$/.exec(new URL(request.url()).pathname);
+    if (match) {
+      visitorParts.add(`${match[1]}/${match[2]}`);
+    }
+  });
+  await drawVisitor.reload();
+  await drawVisitor.waitForFunction(() => [...document.querySelectorAll('a')].some((link) => link.textContent.includes('Draw') && link.querySelector('svg path')));
+  assert.deepEqual([...visitorParts], ['uix/pencil'], 'the public page loads only the part its icon is in');
+  await drawVisitor.context().close();
+  await o.evaluate((id) => fetch('/api/me/links', { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) }), draw.id);
+  ok('icon picker: Lucide Lab, IconOven (1.5 stroke) and UIX open a page at a time; UIX loads only the parts shown, saves ux-pencil, and the public page loads just that part');
+
   // The owner's own testimonial speaks to them, not about them.
   await o.click('#tab-profile');
   await o.waitForSelector('#ownQuoteForm');

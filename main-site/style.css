@@ -1561,7 +1561,7 @@ main.home { max-width: none; padding: 0; align-items: stretch; }
   color: var(--text-muted);
 }
 .icon-category:first-child { margin-top: 0.25rem; }
-/* The icon picker's library choice (Featured, Lucide, Tabler) and search. */
+/* The icon picker's library choice (Featured, the full libraries, Animals) and search. */
 .icon-picker-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; }
 .icon-picker-tools .segmented { margin-bottom: 0; }
 .icon-picker-tools input[type="search"] { flex: 1 1 10rem; min-width: 0; }

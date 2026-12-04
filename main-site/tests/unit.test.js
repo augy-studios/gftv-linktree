@@ -140,48 +140,133 @@ test('link icons: the browser and the server agree, and every one draws', async 
   }
 });
 
-test('Lucide and Tabler: the server knows every name the browser can draw, and nothing else', async () => {
+// Every full library's drawings, by stored name, read straight from the
+// generated files (IconOven and UIX from all their parts).
+async function allLibraryDrawings() {
+  const { PARTS } = await import('../js/icon-sets/parts.js');
+  const drawings = {};
+  for (const [prefix, file] of [['lu', 'lucide'], ['tb', 'tabler'], ['an', 'animals'], ['ll', 'lucide-lab']]) {
+    for (const [name, drawing] of Object.entries((await import(`../js/icon-sets/${file}.js`)).ICONS)) {
+      drawings[`${prefix}-${name}`] = drawing;
+    }
+  }
+  for (const [prefix, folder] of [['io', 'iconoven'], ['ux', 'uix']]) {
+    const starts = PARTS[prefix];
+    assert.deepEqual([...starts].sort(), starts, `${prefix} parts in order`);
+    for (const [index, first] of starts.entries()) {
+      const { ICONS } = await import(`../js/icon-sets/${folder}/${first}.js`);
+      const names = Object.keys(ICONS);
+      assert.equal(names[0], first, `${folder}/${first}.js starts with ${first}`);
+      for (const name of names) {
+        // In the part icons.js looks in: from its first name up to the next part's.
+        assert.ok(name >= first && (index === starts.length - 1 || name < starts[index + 1]), `${prefix}-${name} in ${first}`);
+        drawings[`${prefix}-${name}`] = ICONS[name];
+      }
+    }
+  }
+  return drawings;
+}
+
+test('full libraries: the server knows every name the browser can draw, and nothing else', async () => {
   const { ICON_SET_NAMES } = await import('../api/_lib/icon-set-names.js');
   const { checkIcon } = await import('../api/_lib/validate.js');
   const icons = await import('../js/icons.js');
-  const lucide = (await import('../js/icon-sets/lucide.js')).ICONS;
-  const tabler = (await import('../js/icon-sets/tabler.js')).ICONS;
-  const browserNames = [...Object.keys(lucide).map((n) => `lu-${n}`), ...Object.keys(tabler).map((n) => `tb-${n}`)];
+  const drawings = await allLibraryDrawings();
+  const browserNames = Object.keys(drawings);
   assert.deepEqual([...ICON_SET_NAMES].sort(), browserNames.sort());
-  assert.ok(Object.keys(lucide).length > 1000 && Object.keys(tabler).length > 4000, 'the full libraries, not a few');
+  const count = (prefix) => browserNames.filter((name) => name.startsWith(`${prefix}-`)).length;
+  assert.ok(count('lu') > 1000 && count('tb') > 4000 && count('io') > 5000 && count('ux') > 20000 && count('ll') > 300, 'the full libraries, not a few');
+  assert.ok(count('an') > 250, 'every animal, not a few');
 
-  // Not drawn until its library is loaded; then every one draws.
+  // Not drawn until its library (or the part it is in) is loaded.
   assert.equal(icons.icon('lu-rocket'), '');
-  await icons.loadIconsFor(['lu-rocket', 'tb-rocket', 'globe']);
+  assert.equal(icons.icon('an-fox'), '');
+  assert.equal(icons.icon('ux-pencil'), '');
+  await icons.loadIconsFor(['ux-pencil', 'io-bell']);
+  assert.match(icons.icon('ux-pencil'), /stroke-width="1\.5"/);
+  assert.match(icons.icon('io-bell'), /stroke-width="1\.5"/);
+  assert.equal(icons.icon('ux-zoom-in'), '', 'only the parts asked for are loaded');
+  await icons.loadIconsFor(browserNames);
   for (const name of browserNames) {
     assert.match(name, /^[a-z0-9-]{1,64}$/, `${name} fits migrations/017`);
     assert.ok(icons.icon(name).startsWith('<svg viewBox="0 0 24 24"'), name);
     assert.equal(checkIcon(name), name);
   }
-  for (const drawing of [...Object.values(lucide), ...Object.values(tabler)]) {
-    assert.doesNotMatch(drawing, /<script|<style|<a\b|<image|<use|<foreign|href|style=|\son\w+=|javascript:/i);
+  assert.match(icons.icon('lu-rocket'), /stroke-width="2"/);
+  for (const [name, drawing] of Object.entries(drawings)) {
+    assert.doesNotMatch(drawing, /<script|<style|<a\b|<image|<use|<foreign|<mask|href|style=|\son\w+=|javascript:|url\(/i, name);
   }
-  for (const bad of ['lu-', 'tb-', 'lu-not-an-icon-zz', 'tb-<script>', 'xx-rocket', 'lu-rocket!']) {
+  // The animals, IconOven and UIX are turned into the site's form by the
+  // build, so each element's paint follows the text colour: only
+  // currentColor or none, never a colour of its own.
+  for (const [name, drawing] of Object.entries(drawings).filter(([key]) => /^(an|io|ux)-/.test(key))) {
+    assert.match(drawing, /^(<(?:path|circle|rect|line|polyline|polygon|ellipse)(?: (?:fill|stroke)="(?:currentColor|none)"| fill-rule="evenodd"| stroke-width="[0-9.]+"| stroke-line(?:cap|join)="(?:butt|square|miter|bevel)"| opacity="[0-9.]+"| (?:d|points)="[^"<>]+"| (?:cx|cy|r|rx|ry|x|y|x1|y1|x2|y2|width|height)="[0-9.]+")*\/>)+$/, name);
+  }
+  for (const bad of ['lu-', 'tb-', 'an-', 'ux-', 'io-', 'll-', 'lu-not-an-icon-zz', 'an-not-an-animal', 'ux-not-a-uix-icon', 'tb-<script>', 'xx-rocket', 'lu-rocket!']) {
     assert.equal(checkIcon(bad), 'link', bad);
     assert.equal(icons.icon(bad), '', bad);
   }
   assert.equal(icons.iconSetOf('tb-arrow-big-up'), 'tb');
+  assert.equal(icons.iconSetOf('an-sea-turtle'), 'an');
+  assert.equal(icons.iconSetOf('ux-pencil'), 'ux');
+  assert.equal(icons.iconSetOf('io-bell'), 'io');
+  assert.equal(icons.iconSetOf('ll-cat-big'), 'll');
+  assert.equal(icons.iconSetTitle('an-sea-turtle'), 'Sea turtle');
   assert.equal(icons.iconSetOf('link'), null);
   assert.equal(icons.iconSetTitle('tb-arrow-big-up'), 'Arrow big up');
 });
 
-test('Lucide and Tabler: search words belong to real icons, and the service worker saves all four files', async () => {
-  for (const set of ['lucide', 'tabler']) {
-    const { ICONS } = await import(`../js/icon-sets/${set}.js`);
-    const { TAGS } = await import(`../js/icon-sets/${set}-tags.js`);
+test('full libraries: search words belong to real icons, and the service worker saves every file but IconOven and UIX', async () => {
+  const drawings = await allLibraryDrawings();
+  for (const [prefix, set] of [['lu', 'lucide'], ['tb', 'tabler'], ['an', 'animals'], ['io', 'iconoven'], ['ux', 'uix']]) {
+    const { TAGS, NAMES } = await import(`../js/icon-sets/${set}-tags.js`);
     for (const [name, words] of Object.entries(TAGS)) {
-      assert.ok(Object.prototype.hasOwnProperty.call(ICONS, name), `${set} tags ${name}`);
+      assert.ok(Object.prototype.hasOwnProperty.call(drawings, `${prefix}-${name}`), `${set} tags ${name}`);
       assert.match(words, /^[a-z0-9 ]+$/, `${set} ${name}`);
+    }
+    // A library in parts lists its names for the picker, in order.
+    if (prefix === 'io' || prefix === 'ux') {
+      const own = Object.keys(drawings).filter((name) => name.startsWith(`${prefix}-`)).map((name) => name.slice(3));
+      assert.deepEqual(NAMES, [...own].sort(), `${set} names`);
     }
   }
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  for (const file of ['lucide.js', 'lucide-tags.js', 'tabler.js', 'tabler-tags.js']) {
+  const { PARTS } = await import('../js/icon-sets/parts.js');
+  for (const file of ['lucide.js', 'lucide-tags.js', 'tabler.js', 'tabler-tags.js', 'animals.js', 'animals-tags.js', 'lucide-lab.js', 'parts.js']) {
     assert.ok(sw.includes(`'/js/icon-sets/${file}'`), `sw.js precaches ${file}`);
+  }
+  assert.ok(PARTS.io.length > 1 && PARTS.ux.length > 1);
+  assert.ok(!sw.includes("'/js/icon-sets/uix") && !sw.includes("'/js/icon-sets/iconoven"), 'IconOven and UIX are saved as used, not precached');
+});
+
+test('animals: every animal is in exactly one group, each group has a heading in every language, and the credits are on the privacy page', async () => {
+  const { ICONS } = await import('../js/icon-sets/animals.js');
+  const { GROUPS, TITLES, TAGS } = await import('../js/icon-sets/animals-tags.js');
+  const grouped = GROUPS.flatMap(([, ids]) => ids);
+  assert.deepEqual([...grouped].sort(), Object.keys(ICONS).sort(), 'each animal once');
+  assert.equal(new Set(grouped).size, grouped.length);
+  for (const id of Object.keys(TITLES)) {
+    assert.ok(Object.prototype.hasOwnProperty.call(ICONS, id), `title for ${id}`);
+  }
+  // Every animal on the emoji list that a library or the build draws.
+  for (const id of ['monkey', 'gorilla', 'orangutan', 'dog', 'poodle', 'wolf', 'fox', 'raccoon', 'cat', 'lion', 'tiger', 'leopard', 'horse', 'moose', 'donkey', 'unicorn', 'zebra', 'deer', 'bison', 'cow', 'bull', 'buffalo', 'pig', 'boar', 'ram', 'sheep', 'goat', 'camel', 'llama', 'giraffe', 'elephant', 'mammoth', 'rhino', 'hippo', 'mouse', 'rat', 'hamster', 'rabbit', 'chipmunk', 'beaver', 'hedgehog', 'bat', 'bear', 'polar-bear', 'koala', 'panda', 'sloth', 'otter', 'skunk', 'kangaroo', 'badger', 'turkey', 'chicken', 'rooster', 'chick', 'bird', 'penguin', 'dove', 'eagle', 'duck', 'swan', 'goose', 'owl', 'dodo', 'flamingo', 'peacock', 'parrot', 'phoenix', 'frog', 'crocodile', 'turtle', 'lizard', 'snake', 'dragon', 'sauropod', 't-rex', 'whale', 'orca', 'dolphin', 'seal', 'fish', 'tropical-fish', 'pufferfish', 'shark', 'octopus', 'shell', 'coral', 'jellyfish', 'crab', 'lobster', 'shrimp', 'squid', 'oyster', 'snail', 'butterfly', 'caterpillar', 'ant', 'bee', 'beetle', 'ladybug', 'cricket', 'cockroach', 'spider', 'spider-web', 'scorpion', 'mosquito', 'fly', 'worm', 'microbe', 'feather']) {
+    assert.ok(Object.prototype.hasOwnProperty.call(ICONS, id), `an-${id}`);
+  }
+  assert.match(TAGS.pufferfish, /\bblowfish\b/);
+  const locales = {};
+  for (const lang of ['en', 'id', 'ms', 'ta', 'tl', 'zh']) {
+    locales[lang] = JSON.parse(fs.readFileSync(new URL(`../assets/i18n/${lang}.json`, import.meta.url), 'utf8'));
+  }
+  for (const [group] of GROUPS) {
+    for (const [lang, strings] of Object.entries(locales)) {
+      assert.ok(strings[`icon.animals-${group}`], `${lang} icon.animals-${group}`);
+    }
+  }
+  const privacy = fs.readFileSync(new URL('../privacy.html', import.meta.url), 'utf8');
+  const credits = privacy.match(/<!-- icon-credits:start[^>]*-->([\s\S]*?)<!-- icon-credits:end -->/);
+  assert.ok(credits, 'privacy.html has the icon credits');
+  for (const name of ['IconOven', 'UIX Icons', 'Game-icons.net', 'CC BY 3.0', 'Delapouite', 'Lorc']) {
+    assert.ok(credits[1].includes(name), `credits name ${name}`);
   }
 });
 

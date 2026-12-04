@@ -82,8 +82,8 @@ const PATHS = {
 // their original drawings above; the rest come from icon-data.js (Feather
 // outlines and Simple Icons logos). LINK_ICONS in api/_lib/validate.js is
 // the authority on which of these names a link may store, and the tests
-// check the two lists agree. Every Lucide and Tabler icon (ICON_SETS above)
-// may be stored too.
+// check the two lists agree. Every icon in the full libraries (ICON_SETS
+// below) may be stored too.
 export const ICON_CATEGORIES = [
   ['general', ['link', 'globe', 'home', 'user', 'users', 'info', 'star', 'heart', 'bookmark', 'award', 'zap', 'smile']],
   ['media', ['video', 'film', 'music', 'headphones', 'mic', 'radio', 'tv', 'camera', 'image']],
@@ -115,61 +115,111 @@ export function brandTitle(name) {
   return null;
 }
 
-// The two full icon libraries, besides the featured set above. A link
-// stores a Lucide icon as "lu-<name>" and a Tabler icon as "tb-<name>"
-// (api/_lib/icon-set-names.js has every one). They are big (Tabler is about
-// 1.3 MB), so a page loads one only when it shows an icon from it, or when
-// the editor's picker opens it. The service worker precaches all four
-// files, so they draw offline too. Rebuild them with tools/make-icon-sets.mjs.
+// The full icon libraries, besides the featured set above. A link stores a
+// Lucide icon as "lu-<name>", a Tabler icon as "tb-<name>", an animal as
+// "an-<id>", a Lucide Lab icon as "ll-<name>", an IconOven icon as
+// "io-<name>" and a UIX icon as "ux-<name>" (api/_lib/icon-set-names.js has
+// every one). They are big, so a page loads one only when it shows an icon
+// from it, or when the editor's picker opens it. Rebuild them with
+// tools/make-icon-sets.mjs.
+//
+// IconOven and UIX (about 9 MB) are written in parts (js/icon-sets/parts.js
+// says where each starts), and a page loads only the parts holding the icons
+// it shows. The service worker precaches the other libraries, so they draw
+// offline too; each IconOven or UIX part is saved once a page has used it.
+//
+// The animals come from several libraries (tools/animal-list.mjs); their
+// title is translated, so the picker names it with icon.picker-animals.
+// stroke is the width the library draws with, where it isn't the usual 2.
 export const ICON_SETS = {
   lu: { title: 'Lucide', icons: () => import('./icon-sets/lucide.js'), tags: () => import('./icon-sets/lucide-tags.js') },
   tb: { title: 'Tabler', icons: () => import('./icon-sets/tabler.js'), tags: () => import('./icon-sets/tabler-tags.js') },
+  an: { title: 'Animals', icons: () => import('./icon-sets/animals.js'), tags: () => import('./icon-sets/animals-tags.js') },
+  io: { title: 'IconOven', stroke: '1.5', part: (first) => import(`./icon-sets/iconoven/${first}.js`), tags: () => import('./icon-sets/iconoven-tags.js') },
+  ll: { title: 'Lucide Lab', icons: () => import('./icon-sets/lucide-lab.js'), tags: async () => ({ TAGS: {} }) },
+  ux: { title: 'UIX', stroke: '1.5', part: (first) => import(`./icon-sets/uix/${first}.js`), tags: () => import('./icon-sets/uix-tags.js') },
 };
 
+// Every drawing loaded so far, by library, then by the name after the prefix.
 const loadedSets = {};
+// Loads under way or done, by library (or library and part), to reuse.
 const loadingSets = {};
 
-// 'lu' or 'tb' for a name from a full library, or null.
+// The prefix of a name from a full library, or null.
 export function iconSetOf(name) {
-  const match = /^(lu|tb)-[a-z0-9]/.exec(String(name));
+  const match = /^(lu|tb|an|ll|io|ux)-[a-z0-9]/.exec(String(name));
   if (match) {
     return match[1];
   }
   return null;
 }
 
-// Load one library's drawings: { name: drawing }, by the name after the
-// prefix. Loading twice reuses the first load; a failed load (offline before
-// the service worker saved it) can be tried again.
-export function loadIconSet(prefix) {
-  if (!loadingSets[prefix]) {
-    loadingSets[prefix] = ICON_SETS[prefix].icons().then(
-      (module) => {
-        loadedSets[prefix] = module.ICONS;
-        return module.ICONS;
-      },
-      (error) => {
-        delete loadingSets[prefix];
-        throw error;
-      }
-    );
+// Load once, reusing the first load; a failed load (offline before the
+// service worker saved it) can be tried again.
+function loadOnce(key, load) {
+  if (!loadingSets[key]) {
+    loadingSets[key] = load().catch((error) => {
+      delete loadingSets[key];
+      throw error;
+    });
   }
-  return loadingSets[prefix];
+  return loadingSets[key];
 }
 
-// Load every library that these icon names use, so icon() can draw them.
+function keep(prefix, drawings) {
+  if (!loadedSets[prefix]) {
+    loadedSets[prefix] = {};
+  }
+  Object.assign(loadedSets[prefix], drawings);
+  return loadedSets[prefix];
+}
+
+// The first icon of the part that holds this name (the last part that starts
+// at or before it).
+async function partOf(prefix, key) {
+  const { PARTS } = await loadOnce('parts', () => import('./icon-sets/parts.js'));
+  const starts = PARTS[prefix];
+  let first = starts[0];
+  for (const start of starts) {
+    if (start <= key) {
+      first = start;
+    } else {
+      break;
+    }
+  }
+  return first;
+}
+
+// Load the drawings for these names from one library (the names after the
+// prefix), so icon() can draw them. A library in parts loads only the parts
+// those names are in; any other loads whole. Resolves to { name: drawing }
+// for everything loaded from that library so far.
+export async function loadIconSet(prefix, keys = []) {
+  const set = ICON_SETS[prefix];
+  if (!set.part) {
+    return loadOnce(prefix, async () => keep(prefix, (await set.icons()).ICONS));
+  }
+  const parts = new Set(await Promise.all(keys.map((key) => partOf(prefix, key))));
+  await Promise.all([...parts].map((first) => loadOnce(`${prefix}/${first}`, async () => keep(prefix, (await set.part(first)).ICONS))));
+  return keep(prefix, {});
+}
+
+// Load every library, or part of one, that these icon names use.
 export async function loadIconsFor(names) {
-  const prefixes = new Set();
+  const keys = {};
   for (const name of names) {
     const prefix = iconSetOf(name);
     if (prefix) {
-      prefixes.add(prefix);
+      if (!keys[prefix]) {
+        keys[prefix] = [];
+      }
+      keys[prefix].push(String(name).slice(3));
     }
   }
-  await Promise.all([...prefixes].map((prefix) => loadIconSet(prefix)));
+  await Promise.all(Object.entries(keys).map(([prefix, list]) => loadIconSet(prefix, list)));
 }
 
-// The drawing for a full-library name once its library is loaded, else null.
+// The drawing for a full-library name once it is loaded, else null.
 function setDrawing(name) {
   const set = loadedSets[iconSetOf(name)];
   const key = name.slice(3);
@@ -192,11 +242,18 @@ export function icon(name) {
   if (isBrand(name)) {
     return `<svg ${svg} fill="currentColor"><path d="${BRANDS[name].path}"/></svg>`;
   }
-  // The drawings above first, then the Feather set, then Lucide and Tabler
-  // (once loaded). All of them are drawn with the same 2 unit round stroke.
+  // The drawings above first, then the Feather set, then the full libraries
+  // (once loaded). All of them are drawn with the same 2 unit round stroke,
+  // unless the library draws thinner (IconOven and UIX, 1.5) or a path says
+  // otherwise (the animals' 1.5 unit outlines and filled silhouettes).
   let body;
-  if (iconSetOf(name)) {
+  let width = '2';
+  const prefix = iconSetOf(name);
+  if (prefix) {
     body = setDrawing(name);
+    if (ICON_SETS[prefix].stroke) {
+      width = ICON_SETS[prefix].stroke;
+    }
   } else {
     body = PATHS[name];
     if (body === null || body === undefined) {
@@ -206,7 +263,7 @@ export function icon(name) {
   if (!body) {
     return '';
   }
-  return `<svg ${svg} fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+  return `<svg ${svg} fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
 }
 
 // A country flag by flag-icons code ('gb', 'my'), 4:3. Always shown next to
@@ -237,7 +294,7 @@ export function iconNode(name) {
       }
       span.innerHTML = svg;
     };
-    loadIconSet(prefix).then(fill, fill);
+    loadIconsFor([name]).then(fill, fill);
   }
   return span;
 }

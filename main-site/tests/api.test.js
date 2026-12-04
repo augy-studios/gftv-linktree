@@ -143,9 +143,9 @@ test('links: only http(s), owner order, public view is minimal', async () => {
   assert.equal(list[0].url, 'https://example.com/');
   assert.equal(list[1].icon, 'link', 'unknown icon names fall back');
 
-  // Lucide and Tabler icons are stored by name, even past 24 characters
-  // (migrations/017); a name in neither library falls back.
-  for (const [icon, saved] of [['lu-rocket', 'lu-rocket'], ['tb-brand-google-big-query', 'tb-brand-google-big-query'], ['lu-not-an-icon-zz', 'link']]) {
+  // Lucide, Tabler and animal icons are stored by name, even past 24
+  // characters (migrations/017); a name in none of them falls back.
+  for (const [icon, saved] of [['lu-rocket', 'lu-rocket'], ['tb-brand-google-big-query', 'tb-brand-google-big-query'], ['an-blue-ringed-octopus', 'an-blue-ringed-octopus'], ['ux-pencil', 'ux-pencil'], ['io-bell', 'io-bell'], ['ll-cat-big', 'll-cat-big'], ['lu-not-an-icon-zz', 'link'], ['an-not-an-animal', 'link'], ['ux-not-a-uix-icon', 'link']]) {
     const added = (await b.call(meLinks, { method: 'POST', body: { title: icon, url: 'https://example.com/icons' } })).json.links.at(-1);
     const edited = (await b.call(meLinks, { method: 'PATCH', body: { id: added.id, icon } })).json.links.find((l) => l.id === added.id);
     assert.equal(edited.icon, saved, icon);

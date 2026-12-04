@@ -19,7 +19,7 @@
 // visitor's saved pages. A page that has been taken down or deleted is
 // dropped from the saved copies the next time it is fetched.
 
-const VERSION = '2026-12-05.1';
+const VERSION = '2026-12-05.2';
 const PREFIX = 'gftv-onelink-';
 const CACHE = PREFIX + VERSION;
 const SAVED_PAGES = 'onelink-saved-pages-v1';
@@ -69,13 +69,22 @@ const PRECACHE = [
   '/js/theme.js',
   '/js/icons.js',
   '/js/icon-data.js',
-  // The full Lucide and Tabler libraries (about 2.6 MB, 520 KB compressed).
-  // Pages import them only when a link uses one or the icon picker opens
-  // them; saving them here means they draw offline as well.
+  // The full Lucide, Tabler and Lucide Lab libraries (about 2.7 MB, 530 KB
+  // compressed) and the animals (about 190 KB). Pages import them only when
+  // a link uses one or the icon picker opens them; saving them here means
+  // they draw offline as well. IconOven (about 1.4 MB in 10 parts) and UIX
+  // (about 9 MB in 58 parts) are not precached, since every visitor would
+  // download them: each part is saved the first time a page uses it (the
+  // cache-first rule below), so the icons someone has seen still draw
+  // offline. parts.js, which says which part an icon is in, is tiny.
   '/js/icon-sets/lucide.js',
   '/js/icon-sets/lucide-tags.js',
   '/js/icon-sets/tabler.js',
   '/js/icon-sets/tabler-tags.js',
+  '/js/icon-sets/animals.js',
+  '/js/icon-sets/animals-tags.js',
+  '/js/icon-sets/lucide-lab.js',
+  '/js/icon-sets/parts.js',
   '/js/platforms.js',
   '/js/ui.js',
   '/js/api.js',

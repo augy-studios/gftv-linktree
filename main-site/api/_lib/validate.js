@@ -433,9 +433,11 @@ export const LINK_ICONS = new Set([
   'steam', 'itchdotio', 'github', 'gitlab',
 ]);
 
-// A link may also store any Lucide icon ("lu-<name>") or Tabler outline
-// icon ("tb-<name>"); the full libraries the editor's picker offers. Names
-// are up to 41 characters, which needs migrations/017_icon_sets.sql.
+// A link may also store any Lucide icon ("lu-<name>"), Tabler outline icon
+// ("tb-<name>"), animal ("an-<id>"), Lucide Lab icon ("ll-<name>"),
+// IconOven icon ("io-<name>") or UIX icon ("ux-<name>"); the full libraries
+// the editor's picker offers. Names are up to 41 characters, which needs
+// migrations/017_icon_sets.sql.
 export function checkIcon(value) {
   if (LINK_ICONS.has(value) || ICON_SET_NAMES.has(value)) {
     return value;

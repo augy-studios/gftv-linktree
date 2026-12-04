@@ -12,7 +12,8 @@ GFTV staff moderate pages from a dashboard at `/admin`.
 | `migrations/` | SQL to run by hand in the Supabase SQL editor, in number order. A file is never edited after it has been run; changes go in the next number. |
 | `tools/make-icons.py` | Rebuilds the `OLG-*.png` app icons and `favicon.ico`. |
 | `tools/make-icon-data.mjs` | Rebuilds `main-site/js/icon-data.js`, the link icons, from pinned Simple Icons (CC0) and Feather (MIT). Run `npm ci && npm run icons` in `tools/`. |
-| `tools/make-icon-sets.mjs` | Rebuilds `main-site/js/icon-sets/` (the full Lucide (ISC) and Tabler outline (MIT) libraries and their search words) and `main-site/api/_lib/icon-set-names.js`, from pinned packages. `npm run icons` runs both scripts. |
+| `tools/make-icon-sets.mjs` | Rebuilds `main-site/js/icon-sets/` (the full Lucide and Lucide Lab (ISC), Tabler outline, IconOven Stroke and UIX Regular Rounded (MIT) libraries, the animals, and their search words; IconOven and UIX in parts), `main-site/api/_lib/icon-set-names.js`, and the icon credits on `main-site/privacy.html`, from pinned packages. `tools/library-icons.mjs` turns Lucide Lab, IconOven and UIX into the site's drawings. `npm run icons` runs both scripts. |
+| `tools/animal-list.mjs` | The Animals tab: one icon per animal (271) by group, each picked from IconOven, UIX Icons, Health Icons (MIT), Lucide Lab (ISC), Material Design Icons, IconPark (Apache-2.0) or Game-icons.net (CC BY 3.0, authors listed), plus five drawn for the site. `tools/animal-icons.mjs` resizes them to the site's 24 by 24 drawings. |
 | `SETUP.md` | Step-by-step setup, including the Telegram bot. |
 | `TURNSTILE-SETUP.md` | Setting up Cloudflare Turnstile on sign-up, sign-in, password reset and reports. |
 | `gftv-theme.md`, `gftv-official.md`, `update-bar-spec.md`, `i18n-retrofit-spec.md`, `telethon-richmessage-retrofit.md`, `gftv-retrofit-*.md` | The GFTV specifications this site follows. |

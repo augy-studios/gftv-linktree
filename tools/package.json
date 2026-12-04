@@ -7,10 +7,20 @@
     "icons": "node make-icon-data.mjs && node make-icon-sets.mjs"
   },
   "devDependencies": {
+    "@iconify-json/game-icons": "1.2.4",
+    "@iconify-json/healthicons": "1.2.19",
+    "@iconify-json/icon-park-outline": "1.2.4",
+    "@iconify-json/iconoven": "1.2.1",
+    "@iconify-json/mdi": "1.2.3",
+    "@iconify-json/uix": "1.2.0",
+    "@iconoven/icons": "1.0.1",
+    "@lucide/lab": "0.22.0",
     "@tabler/icons": "3.54.0",
+    "@uixicons/mcp": "0.2.0",
     "feather-icons": "4.29.2",
     "flag-icons": "7.5.0",
     "lucide-static": "1.84.0",
-    "simple-icons": "16.35.0"
+    "simple-icons": "16.35.0",
+    "svgpath": "2.6.0"
   }
 }

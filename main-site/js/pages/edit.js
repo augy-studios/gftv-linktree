@@ -5,7 +5,7 @@ import '../visitor.js';
 import { t as translate, onChange, getLocale } from '../../assets/i18n/i18n.js';
 import { api, post } from '../api.js';
 import { openModal, closeModal, withBusy, toast, copyText, createElement, formatNumber, formatDate, errorText, setBusy } from '../ui.js';
-import { icon, iconNode, ICON_CATEGORIES, ICON_SETS, brandTitle, guessIcon, iconSetOf, iconSetTitle, loadIconSet } from '../icons.js';
+import { icon, iconNode, ICON_CATEGORIES, ICON_SETS, brandTitle, guessIcon, iconSetOf, iconSetTitle, loadIconSet, loadIconsFor } from '../icons.js';
 import { PLATFORMS, PLATFORM_CATEGORIES, platformById, matchPlatform, cleanUsername, buildUrl, usernameOk } from '../platforms.js';
 import { qrSvg, downloadQr } from '../qr.js';
 import { showCodes } from '../codes.js';
@@ -410,14 +410,22 @@ function buildLinkTypes() {
 }
 
 // The icon picker. "Featured" is the app's own set, grouped by category;
-// "Lucide" and "Tabler" are the full libraries, loaded when first opened
-// and shown ICON_PAGE at a time. The search box filters whichever is shown:
-// the featured set by its labels, the libraries by name and tag (in English,
-// the only language the libraries name their icons in).
+// Lucide, Tabler, Lucide Lab, IconOven and UIX are the full libraries,
+// loaded when first opened and shown ICON_PAGE at a time (IconOven and UIX
+// come in parts, and only the parts the shown icons are in are loaded);
+// "Animals" is one icon per animal, loaded when first opened and grouped
+// (mammals, birds and so on). The search box filters whichever is shown:
+// the featured set by its labels, the libraries and animals by name and tag
+// (in English, the only language the libraries name their icons in).
 const ICON_PAGE = 120;
 let iconSet = 'featured';
 let iconRender = 0;
 const iconTags = {};
+// Every name in each library, sorted, once its search words are loaded.
+const iconNames = {};
+// The Animals tab's groups and labels (js/icon-sets/animals-tags.js).
+let animalGroups = [];
+let animalTitles = {};
 
 // What the search box holds, as lower-case words.
 function iconQuery() {
@@ -473,6 +481,8 @@ function renderIconPicker() {
   }
   if (iconSet === 'featured') {
     renderFeaturedIcons();
+  } else if (iconSet === 'an') {
+    renderAnimalIcons(iconRender);
   } else {
     renderIconLibrary(iconSet, iconRender);
   }
@@ -508,17 +518,101 @@ function renderFeaturedIcons() {
   markChosenIcon({ scroll: true });
 }
 
-// One library's drawings and search words, loading them the first time.
+// One library's names and search words, loading them the first time. A
+// library in parts lists its names in its search file and loads drawings
+// page by page (renderIconLibrary); any other loads all its drawings here.
 async function loadIconLibrary(prefix) {
-  const [icons, tags] = await Promise.all([loadIconSet(prefix), ICON_SETS[prefix].tags()]);
+  if (iconNames[prefix]) {
+    return iconNames[prefix];
+  }
+  let tags;
+  if (ICON_SETS[prefix].part) {
+    tags = await ICON_SETS[prefix].tags();
+    iconNames[prefix] = tags.NAMES;
+  } else {
+    let icons;
+    [icons, tags] = await Promise.all([loadIconSet(prefix), ICON_SETS[prefix].tags()]);
+    iconNames[prefix] = Object.keys(icons);
+  }
   iconTags[prefix] = tags.TAGS;
-  return icons;
+  if (prefix === 'an') {
+    animalGroups = tags.GROUPS;
+    animalTitles = tags.TITLES;
+  }
+  return iconNames[prefix];
+}
+
+// An animal's label: its own where the name read as words would be wrong
+// ("T-rex", not "T rex").
+function animalTitle(name) {
+  const id = name.slice(3);
+  if (Object.prototype.hasOwnProperty.call(animalTitles, id)) {
+    return animalTitles[id];
+  }
+  return iconSetTitle(name);
+}
+
+// The animals, grouped, each group filtered by the search: an animal shows
+// when its label and search words hold every word typed.
+async function renderAnimalIcons(renderId) {
+  const picker = byId('iconPicker');
+  const status = byId('iconStatus');
+  if (!iconTags.an) {
+    picker.replaceChildren();
+    status.textContent = translate('icon.picker-loading');
+  }
+  try {
+    await loadIconLibrary('an');
+  } catch {
+    if (renderId === iconRender) {
+      picker.replaceChildren();
+      status.textContent = translate('icon.picker-failed');
+    }
+    return;
+  }
+  if (renderId !== iconRender) {
+    return;
+  }
+
+  const query = iconQuery();
+  const words = query.split(' ').filter(Boolean);
+  picker.replaceChildren();
+  let shown = 0;
+  for (const [group, ids] of animalGroups) {
+    const grid = createElement('div', { class: 'icon-picker', role: 'group', 'aria-labelledby': `animals-${group}` });
+    for (const id of ids) {
+      const name = `an-${id}`;
+      const label = animalTitle(name);
+      let tagWords = '';
+      if (Object.prototype.hasOwnProperty.call(iconTags.an, id)) {
+        tagWords = iconTags.an[id];
+      }
+      const text = `${label.toLowerCase().replace(/-/g, ' ')} ${id.replace(/-/g, ' ')} ${tagWords}`;
+      if (!words.every((word) => text.includes(word))) {
+        continue;
+      }
+      grid.append(iconButton(name, label));
+    }
+    if (grid.childElementCount === 0) {
+      continue;
+    }
+    shown += grid.childElementCount;
+    const heading = createElement('p', { class: 'icon-category', id: `animals-${group}`, text: translate(`icon.animals-${group}`) });
+    picker.append(heading, grid);
+  }
+  if (!query) {
+    status.textContent = '';
+  } else if (shown === 0) {
+    status.textContent = translate('icon.picker-none');
+  } else {
+    status.textContent = translate('icon.picker-found', { count: formatNumber(shown), library: translate('icon.picker-animals') });
+  }
+  markChosenIcon({ scroll: true });
 }
 
 // A library's names that match the search: exact name first, then names
 // that start with it, then names holding every word, then tag matches.
-function searchIconLibrary(prefix, icons, query) {
-  const names = Object.keys(icons);
+function searchIconLibrary(prefix, names, query) {
   if (!query) {
     return names.map((name) => `${prefix}-${name}`);
   }
@@ -560,13 +654,13 @@ function searchIconLibrary(prefix, icons, query) {
 async function renderIconLibrary(prefix, renderId) {
   const picker = byId('iconPicker');
   const status = byId('iconStatus');
-  let icons;
+  let names;
   if (!iconTags[prefix]) {
     picker.replaceChildren();
     status.textContent = translate('icon.picker-loading');
   }
   try {
-    icons = await loadIconLibrary(prefix);
+    names = await loadIconLibrary(prefix);
   } catch {
     if (renderId === iconRender) {
       picker.replaceChildren();
@@ -578,7 +672,7 @@ async function renderIconLibrary(prefix, renderId) {
     return;
   }
 
-  const matches = searchIconLibrary(prefix, icons, iconQuery());
+  const matches = searchIconLibrary(prefix, names, iconQuery());
   // The chosen icon goes first when it matches but isn't on the first page.
   const chosenAt = matches.indexOf(chosenIcon);
   if (chosenAt >= ICON_PAGE) {
@@ -588,22 +682,43 @@ async function renderIconLibrary(prefix, renderId) {
   const grid = createElement('div', { class: 'icon-picker', role: 'group', 'aria-labelledby': 'iconLabel' });
   let shown = 0;
   const more = createElement('button', { class: 'btn btn-small btn-quiet icon-picker-more', type: 'button', text: translate('icon.picker-more') });
-  const showPage = () => {
-    for (const name of matches.slice(shown, shown + ICON_PAGE)) {
+  // Each page's drawings load first (for a library in parts, only the parts
+  // they are in), so the buttons are drawn as they appear.
+  const showPage = async () => {
+    const page = matches.slice(shown, shown + ICON_PAGE);
+    await loadIconsFor(page);
+    for (const name of page) {
       grid.append(iconButton(name, iconSetTitle(name)));
     }
-    shown = Math.min(matches.length, shown + ICON_PAGE);
+    shown = Math.min(matches.length, shown + page.length);
     more.hidden = shown >= matches.length;
   };
-  more.addEventListener('click', () => {
+  more.addEventListener('click', async () => {
     const next = shown;
-    showPage();
+    more.disabled = true;
+    try {
+      await showPage();
+    } catch {
+      status.textContent = translate('icon.picker-failed');
+    }
+    more.disabled = false;
     const first = grid.children[next];
     if (first) {
       first.focus();
     }
   });
-  showPage();
+  try {
+    await showPage();
+  } catch {
+    if (renderId === iconRender) {
+      picker.replaceChildren();
+      status.textContent = translate('icon.picker-failed');
+    }
+    return;
+  }
+  if (renderId !== iconRender) {
+    return;
+  }
   picker.replaceChildren(grid, more);
   if (matches.length === 0) {
     status.textContent = translate('icon.picker-none');

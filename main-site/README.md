@@ -43,13 +43,22 @@ every locale.
 - **Icons**: `js/icons.js`. Inline SVG coloured with `currentColor`, as the
   theme asks. A link's icon is a featured one (`ICON_CATEGORIES`: Feather,
   Simple Icons and the original drawings, in `js/icon-data.js`) or any icon
-  from the full Lucide (`lu-<name>`) or Tabler outline (`tb-<name>`)
-  libraries in `js/icon-sets/`. Those are big, so a page imports one only
-  when it shows an icon from it or the editor's picker opens it; the service
-  worker precaches all four files, so they draw offline too. Their labels
-  and search words are English only, since the libraries name their icons
-  in English. Rebuild with `tools/` (`npm run icons`), then bump `VERSION`
-  in `sw.js`.
+  from the full Lucide (`lu-<name>`), Lucide Lab (`ll-<name>`), Tabler
+  outline (`tb-<name>`), IconOven (`io-<name>`) or UIX (`ux-<name>`)
+  libraries, or one of the animals (`an-<id>`), in `js/icon-sets/`. Those
+  are big, so a page imports one only when it shows an icon from it or the
+  editor's picker opens it. IconOven and UIX (about 9 MB) are split into
+  parts of about 150 KB (`js/icon-sets/parts.js` says where each starts),
+  and a page loads only the parts its icons are in. The service worker
+  precaches Lucide, Tabler, Lucide Lab and the animals, so they draw offline
+  too; an IconOven or UIX part is saved the first time a page uses it, so
+  every visitor isn't made to download those libraries whole. IconOven and UIX draw with a 1.5 unit
+  stroke (`ICON_SETS`' `stroke`). Their labels and search words are English only,
+  since the libraries name their icons in English; the Animals tab's group
+  headings are translated (`icon.animals-<group>`). The animals come from
+  several libraries (`tools/animal-list.mjs`), some under CC BY 3.0, so the
+  build also writes their credits into `privacy.html`. Rebuild with
+  `tools/` (`npm run icons`), then bump `VERSION` in `sw.js`.
 - **Font**: Proxima Nova Regular, self hosted at
   `assets/fonts/ProximaNova-Regular.woff2`. Only that weight is declared.
 - **Official bar** (`gftv-official.md`): `js/official-bar.js`, first thing in

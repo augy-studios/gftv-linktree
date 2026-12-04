@@ -39,8 +39,9 @@ In the Supabase project that already holds the `gftvhello_` tables, open
   held for the page for 30 days and sending visitors on. Until it is run,
   the editor does not offer renaming
 - `017_icon_sets.sql`: lets a link's icon name be up to 64 characters, for
-  the Lucide and Tabler icons in the editor's picker (stored as `lu-<name>`
-  and `tb-<name>`, up to 41 characters). Run it **before** deploying the
+  the Lucide, Lucide Lab, Tabler, IconOven, UIX and animal icons in the
+  editor's picker (stored as `lu-<name>`, `ll-<name>`, `tb-<name>`,
+  `io-<name>`, `ux-<name>` and `an-<id>`, up to 41 characters). Run it **before** deploying the
   code that adds them; until then, saving a link with one of the longer
   names fails
 
