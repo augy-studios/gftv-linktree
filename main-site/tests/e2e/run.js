@@ -513,6 +513,37 @@ try {
   await p.context().close();
   ok('the explanation links to /team, which lists the page with its role and links back');
 
+  // A verified page that redirects keeps the mark on its countdown card:
+  // the tick on the picture, the label under the name, and the footer note.
+  // Paused at once, so the five seconds never send the browser away.
+  const augyRow = server.fake.table('gftvonelink_pages').find((row) => row.slug === 'augy');
+  augyRow.redirect_url = 'https://example.com/augy';
+  p = await open(b, '/augy');
+  await p.waitForSelector('.redirect-card');
+  await p.locator('.redirect-card .actions').getByRole('button', { name: 'Pause' }).click();
+  await p.waitForSelector('.redirect-card .actions >> text=Resume');
+  assert.equal(await p.locator('.redirect-from .avatar-wrap.team.small .team-tick').count(), 1, 'the tick is on the small picture');
+  assert.equal((await p.textContent('.redirect-from .team-inline')).trim(), 'GFTV team · Moderator');
+  const redirectColours = await p.evaluate(() => ({
+    ring: getComputedStyle(document.querySelector('.redirect-from .avatar-wrap.team .avatar')).boxShadow,
+    tick: getComputedStyle(document.querySelector('.redirect-from .team-tick')).backgroundColor,
+    label: getComputedStyle(document.querySelector('.redirect-from .team-inline .icon')).backgroundColor,
+  }));
+  assert.match(redirectColours.ring, /rgb\(254, 220, 0\)/);
+  assert.equal(redirectColours.tick, 'rgb(254, 220, 0)');
+  assert.equal(redirectColours.label, 'rgb(254, 220, 0)');
+  assert.match(await p.locator('.site-footer > #teamNote:first-child').textContent(), /GFTV staff confirmed on .* that this page belongs to someone on the GFTV team/);
+  await p.screenshot({ path: shot('redirect-verified-light') });
+  await p.evaluate(() => document.documentElement.setAttribute('data-mode', 'dark'));
+  await p.waitForTimeout(800); // the theme change fades
+  await p.screenshot({ path: shot('redirect-verified-dark') });
+  await p.setViewportSize({ width: 320, height: 700 });
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await p.screenshot({ path: shot('redirect-verified-320') });
+  await p.context().close();
+  augyRow.redirect_url = null;
+  ok('redirect page: the tick, the "GFTV team" label and the footer note show on the countdown card');
+
   // Clearing the role.
   await dialog(a).getByRole('button', { name: 'Change team role' }).click();
   await a.waitForSelector('#reasonModal:not(.hidden)');
