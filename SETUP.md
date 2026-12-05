@@ -1,8 +1,8 @@
 # Setting up OneLink GFTV
 
 From an empty Vercel project to a working site at `links.gftv.asia`, with the
-Telegram bot and staff access. Do the sections in order; each ends with a
-check.
+Telegram bot, email and staff access. Do the sections in order; each ends with
+a check.
 
 ## 1. Database
 
@@ -44,6 +44,12 @@ In the Supabase project that already holds the `gftvhello_` tables, open
   `io-<name>`, `ux-<name>` and `an-<id>`, up to 41 characters). Run it **before** deploying the
   code that adds them; until then, saving a link with one of the longer
   names fails
+- `018_email_verification.sql`: email addresses on pages, their confirmations
+  and emailed codes, and the Resend quota shared by every GFTV site
+  (`gftv_email_quota`, made by the first GFTV project to run it; the others
+  find it there). Safe to run before deploying: nothing uses it until email is
+  switched on. Run it **before** setting `RESEND_API_KEY` and `EMAIL_FROM`
+  (section 5)
 
 **Check:** in **Table Editor** you see the `gftvonelink_` tables, each marked
 **RLS enabled**.
@@ -106,6 +112,9 @@ Keep a copy somewhere safe outside Vercel.
    | `TELEGRAM_BOT_TOKEN` | from section 4, or leave empty for now |
    | `TELEGRAM_BOT_USERNAME` | from section 4, or leave empty for now |
    | `TELEGRAM_WEBHOOK_SECRET` | from step 2, or leave empty for now |
+   | `RESEND_API_KEY` | optional; this project's own Resend key, sending access only, limited to `noreply.globalfurry.tv`. Tick **Sensitive**. See section 5. |
+   | `EMAIL_FROM` | `OneLink GFTV <links@noreply.globalfurry.tv>`, or leave empty to switch email off |
+   | `EMAIL_DAILY_LIMIT`, `EMAIL_RESERVE` | optional; leave empty for 100 and 10. They must match in every GFTV project. |
    | `GOOGLE_SAFE_BROWSING_KEY` | optional; see below |
    | `DOMAIN_BLOCKLISTS` | leave empty to use HaGeZi's lists; see below |
    | `TURNSTILE_SECRET` | the Turnstile secret key; **required in Production**; see [TURNSTILE-SETUP.md](TURNSTILE-SETUP.md) |
@@ -149,9 +158,9 @@ with [TURNSTILE-SETUP.md](TURNSTILE-SETUP.md).
 
 ## 4. Telegram bot (optional)
 
-Telegram lets owners sign in with a code sent to them, and it is the only way
-to reset a forgotten password, since OneLink has no email. Without it,
-everything else works and the Telegram options do not appear.
+Telegram lets owners sign in with a code sent to them. With a confirmed email
+address (section 5), it is one of the two ways to reset a forgotten password.
+Without it, everything else works and the Telegram options do not appear.
 
 ### 4.1 Create the bot
 
@@ -270,7 +279,82 @@ nothing is sent. Every chat on the list gets each alert; one that fails is
 logged (`staff alert to ...` in Vercel's function logs) and never stops the
 others, the sign-up or the rename.
 
-## 5. Staff access
+## 5. Email (optional)
+
+Email lets an owner add an address to their page (**Security > Ways back in >
+Email**) and confirm it with a six-digit code or a link. A confirmed address is
+one more second step when signing in (**Email me a code**), and a way to reset a
+forgotten password at `/reset`, next to Telegram. Like Telegram, a reset by
+email also needs the authenticator app, a passkey or a backup code. Without
+email, everything else works exactly as before and nothing offers it.
+
+Emails go out through Resend, from `OneLink GFTV <links@noreply.globalfurry.tv>`,
+in the language the owner's editor was showing when they saved or confirmed
+their address: English, Malay, Tamil or Chinese. Tagalog and Indonesian get
+English emails.
+
+All GFTV projects share one Resend account, on the free plan: 100 emails a day.
+The count is kept in the shared `gftv_email_quota` row, and the last 10 of the
+day are kept for password resets. The whole design is in
+[docs/email-verification.md](docs/email-verification.md).
+
+### 5.1 Resend
+
+**If `noreply.globalfurry.tv` is not yet verified in Resend** (the first GFTV
+project to use email does this once):
+
+1. Sign in at resend.com, open **Domains > Add domain**, add
+   `noreply.globalfurry.tv`, and pick a region close to Singapore (Tokyo).
+2. Resend lists DNS records: a DKIM TXT record, and an MX and an SPF TXT record
+   on `send.noreply`. Add each one, exactly as shown, wherever the DNS for
+   globalfurry.tv is managed. Then press **Verify DNS Records** and wait until
+   the domain says **Verified**.
+
+**For OneLink:**
+
+1. **API Keys > Create API Key.** Name it after the project (`OneLink GFTV`),
+   choose permission **Sending access**, and limit it to
+   `noreply.globalfurry.tv`. Copy it: it is shown only once.
+2. Keep the key to this project. Revoking it, or it leaking, then touches only
+   OneLink; every key still draws on the same daily quota.
+
+### 5.2 Switch it on
+
+1. Run `018_email_verification.sql` (section 1) first, if you have not.
+2. In Vercel, set `RESEND_API_KEY` (tick **Sensitive**) and
+   `EMAIL_FROM=OneLink GFTV <links@noreply.globalfurry.tv>`. `SITE_URL` is
+   already set, and the links in emails use it. Leave `EMAIL_DAILY_LIMIT` and
+   `EMAIL_RESERVE` empty unless the Resend account's quota is not the free
+   plan's; they must match in every GFTV project.
+3. **Redeploy**, so the functions see them.
+
+The daily cleanup (section 3) also sweeps expired email codes; there is no new
+cron job.
+
+**Check:** with your test page from section 3:
+
+- In the editor, open **Security > Ways back in > Email**, add an address and
+  save. The email arrives within a minute, from `OneLink GFTV`, in the
+  language the editor was showing. Type its code: the box says "Confirmed".
+- In Supabase, open the `gftv_email_quota` row. After that first send,
+  `daily_used` is filled in and `updated_by` is `links.gftv.asia`. If
+  `daily_used` stays empty, the quota headers did not arrive whole: email
+  still works, but without the reserve for resets. Look at the response
+  headers in Resend's logs.
+- Open `/reset`, pick the email way, and press the button in the email in the
+  same browser: it skips to the new password. Open the same kind of link on
+  another device: it says to open it where it was asked for.
+- Sign out and sign in again: **Email me a code** is offered as a second step,
+  and its code signs you in.
+
+### 5.3 Turning it off
+
+Clear `RESEND_API_KEY` or `EMAIL_FROM` and redeploy. Nothing offers email any
+more, and nothing is sent. Addresses already on record stay, and work again if
+email is switched back on. To change the address emails come from, change
+`EMAIL_FROM` and redeploy.
+
+## 6. Staff access
 
 Staff sign in at `https://links.gftv.asia/admin` with their existing GFTV
 account. In `gftvhello_users` they need:
@@ -288,7 +372,7 @@ issued them.
 page's link from its public page (the flag button). The report appears under
 **Reports**.
 
-## 6. Before launch
+## 7. Before launch
 
 - Have a fluent Singaporean reader check `main-site/assets/i18n/zh.json`.
 - Delete the test page from its editor (**Security > Delete my page**).
@@ -304,5 +388,7 @@ page's link from its public page (the flag button). The report appears under
 | Passkeys fail on a `*.vercel.app` address | Expected: passkeys are bound to `links.gftv.asia`. Use the real domain, or an authenticator app. |
 | `bad_origin` on every form | The site is being reached on a host other than `SITE_URL`. |
 | The bot does not answer | `getWebhookInfo` shows the error. Usually the webhook secret differs between Telegram and Vercel, or the variables were added without a redeploy. |
+| Email buttons are greyed out with "unavailable until..." | The Resend account's shared daily quota is used up (100 a day across every GFTV project; the last 10 are kept for resets). It frees up at the time shown. |
+| Email is never offered | `RESEND_API_KEY` or `EMAIL_FROM` is empty, or was set without a redeploy. For the sign-in step and the reset, the page's address must also be confirmed. |
 | Staff told "Set up an authenticator app on your GFTV account" | That account has no `totp_secret` on gftv.asia yet. |
 | A change does not show for people who installed the app | The update bar offers it on their next visit. If it never appears, `VERSION` in `main-site/sw.js` was not bumped. |

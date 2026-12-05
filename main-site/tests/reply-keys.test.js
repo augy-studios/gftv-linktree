@@ -238,7 +238,7 @@ test('replies: checking a name, signing up, signing in', async () => {
 
   const other = browser();
   const step = await other.call(login, { method: 'POST', body: { slug: 'augy', password } });
-  assert.deepEqual(keysOf(step.json), ['challenge', 'methods', 'ok']);
+  assert.deepEqual(keysOf(step.json), ['challenge', 'emailQuota', 'methods', 'ok']);
   const verified = await other.call(verify, { method: 'POST', body: { challenge: step.json.challenge, method: 'totp', code: totpAt(secret) } });
   assert.deepEqual(keysOf(verified.json), ['backupCodesLeft', 'ok', 'slug']);
 

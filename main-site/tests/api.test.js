@@ -191,7 +191,8 @@ test('sign in: password then TOTP; backup codes work once', async () => {
   assert.equal((await b.call(login, { method: 'POST', body: { slug: 'nobody', password } })).json.error, 'invalid_credentials');
 
   let step = await b.call(login, { method: 'POST', body: { slug: 'AUGY', password } });
-  assert.deepEqual(step.json.methods, { totp: true, passkey: false, backup: true, telegram: false });
+  assert.deepEqual(step.json.methods, { totp: true, passkey: false, backup: true, telegram: false, email: false });
+  assert.deepEqual(step.json.emailQuota, { resting: false, until: null });
   assert.equal(b.jar.size, 0, 'the password alone issues no session');
   assert.equal((await b.call(mePage)).status, 401);
   const ok = await b.call(verify, { method: 'POST', body: { challenge: step.json.challenge, method: 'totp', code: totpAt(secret) } });

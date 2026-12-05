@@ -84,7 +84,7 @@ the browser shows `error.<code>` from the locale file.
 | `POST /api/auth/register` | anyone | Name, password and Turnstile token. Returns a setup challenge; the page stays private until a second factor is set up. |
 | `POST /api/auth/enrol` | setup challenge | First authenticator or passkey. Activates the page, returns ten backup codes, signs in. A name on the review list alerts the staff chat. |
 | `POST /api/auth/login` | anyone | Password step, with a Turnstile token. Returns a challenge and the second factors this page can use. |
-| `POST /api/auth/verify` | login challenge | Authenticator, passkey, backup code or Telegram code. Signs in. |
+| `POST /api/auth/verify` | login challenge | Authenticator, passkey, backup code, Telegram code or emailed code. Signs in. |
 | `POST /api/auth/recover` | anyone | Forgotten password: a Turnstile token to start, then a Telegram code and the authenticator or a backup code. |
 | `GET/POST /api/auth/session` | anyone | Am I signed in; sign out. |
 | `GET/PATCH /api/me/page` | owner | The editor view; name and bio. |
@@ -95,9 +95,11 @@ the browser shows `error.<code>` from the locale file.
 | `POST /api/public/click` | anyone | Count a click. |
 | `POST /api/public/report` | anyone | Report a page or link, with a Turnstile token. |
 | `GET /api/public/turnstile` | anyone | The Turnstile site key, or null when the check is off. |
+| `GET/POST /api/email/address` | owner | Add, change, confirm (code or link) or remove the page's email address. Needs `RESEND_API_KEY` and `EMAIL_FROM`; asks for the password again. |
+| `POST /api/email/reset` | anyone | Forgotten password by email: a code or link sent to a confirmed address, then the authenticator, a passkey or a backup code. Turnstile applies as on `/api/auth/recover`. |
 | `POST /api/telegram/webhook` | Telegram | Bot updates, checked against `TELEGRAM_WEBHOOK_SECRET`. Replies with the help message (rich) and one-line confirmations (plain). |
 | `/api/admin/*` | staff | `auth`, `passkeys`, `overview`, `pages`, `links`, `reports`, `blocklist` (admin), `link-caps` (any staff answer requests for more links; the default and per-page limits are admin only), `audit` (admin). |
-| `GET /api/cron/cleanup` | Vercel Cron | Sweeps expired rows. |
+| `GET /api/cron/cleanup` | Vercel Cron | Sweeps expired rows, including expired email codes. |
 
 ### Security model
 
@@ -139,6 +141,19 @@ the browser shows `error.<code>` from the locale file.
   role removed on gftv.asia stops working here at once. Staff backup codes are
   accepted in both formats the sister sites write (bcrypt from careers-gftv,
   SHA-256 from gftv-redirects-portal).
+
+### Email
+
+Optional, and off unless `RESEND_API_KEY` and `EMAIL_FROM` are both set
+(migration 018; SETUP.md section 5). The library is `api/_lib/email/`, the
+routes are `api/email/address.js` and `reset.js`, and the browser files are
+`js/email-ui.js` (the shared pieces), `js/email-account.js` (the editor's
+Email box under Security) and `js/email-sign-in.js` (**Email me a code**
+on the second step). Tests are `tests/email.test.js`. Emails come from Resend
+in the language the editor showed when the address was saved or confirmed. A
+daily quota shared by every GFTV project is kept in `gftv_email_quota`, with
+the last 10 sends of the day kept for password resets. The design, the
+library's files and the checks are in `docs/email-verification.md`.
 
 ### Telegram messages
 

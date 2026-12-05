@@ -5,6 +5,12 @@
 // /api/auth/verify then accepts. cf-turnstile-response is the Cloudflare
 // Turnstile token for action "login" (_lib/turnstile.js), checked before the
 // password so guessing passwords needs a passed check each time.
+//
+// methods.email: the page has a confirmed email address and the site sends
+// email, so "Email me a code" is offered as one more second step, as
+// Telegram is (docs/email-verification.md). emailQuota: { resting, until },
+// to grey that button out while the day's email is used up. Email never
+// counts as a second factor of its own: every live page already has one.
 
 import { route, guard, readJson, ok, fail } from '../_lib/http.js';
 import { database, TABLES } from '../_lib/supabase.js';
@@ -15,6 +21,24 @@ import { createChallenge } from '../_lib/session.js';
 import { countPasskeys } from '../_lib/webauthn.js';
 import { telegramConfigured } from '../_lib/telegram.js';
 import { refusedForTurnstile } from '../_lib/turnstile.js';
+import { host } from '../_lib/email/host.js';
+import { emailConfigured } from '../_lib/email/send.js';
+import { emailSignInOffer } from '../_lib/email/sign-in.js';
+
+// { email, emailQuota } for the second step. Nothing is read when the site
+// sends no email, so this costs nothing until RESEND_API_KEY and EMAIL_FROM
+// are set (and needs migration 018 only from then on).
+async function emailOffer(pageId) {
+  const offer = { email: false, emailQuota: { resting: false, until: null } };
+  if (!emailConfigured()) {
+    return offer;
+  }
+  const account = await host.loadAccount(pageId);
+  if (!account) {
+    return offer;
+  }
+  return emailSignInOffer(account);
+}
 
 // The password step: rate limit by name, the Turnstile check, one password
 // compare, then a login challenge and the second factors this page can use.
@@ -68,12 +92,14 @@ export default route('auth/login', async (request, response) => {
   if (page.telegram_chat_id && telegramConfigured()) {
     telegram = true;
   }
+  const { email, emailQuota } = await emailOffer(page.id);
   const methods = {
     totp: Boolean(page.totp_secret),
     passkey: passkeyCount > 0,
     backup: true,
     telegram,
+    email,
   };
   const challenge = await createChallenge({ realm: 'owner', purpose: 'login', subjectId: page.id });
-  ok(response, { challenge, methods });
+  ok(response, { challenge, methods, emailQuota });
 });

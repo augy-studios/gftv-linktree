@@ -14,14 +14,14 @@ GFTV staff moderate pages from a dashboard at `/admin`.
 | `tools/make-icon-data.mjs` | Rebuilds `main-site/js/icon-data.js`, the link icons, from pinned Simple Icons (CC0) and Feather (MIT). Run `npm ci && npm run icons` in `tools/`. |
 | `tools/make-icon-sets.mjs` | Rebuilds `main-site/js/icon-sets/` (the full Lucide and Lucide Lab (ISC), Tabler outline, IconOven Stroke and UIX Regular Rounded (MIT) libraries, the animals, and their search words; IconOven and UIX in parts), `main-site/api/_lib/icon-set-names.js`, and the icon credits on `main-site/privacy.html`, from pinned packages. `tools/library-icons.mjs` turns Lucide Lab, IconOven and UIX into the site's drawings. `npm run icons` runs both scripts. |
 | `tools/animal-list.mjs` | The Animals tab: one icon per animal (271) by group, each picked from IconOven, UIX Icons, Health Icons (MIT), Lucide Lab (ISC), Material Design Icons, IconPark (Apache-2.0) or Game-icons.net (CC BY 3.0, authors listed), plus five drawn for the site. `tools/animal-icons.mjs` resizes them to the site's 24 by 24 drawings. |
-| `SETUP.md` | Step-by-step setup, including the Telegram bot. |
+| `SETUP.md` | Step-by-step setup, including the Telegram bot and email. |
 | `TURNSTILE-SETUP.md` | Setting up Cloudflare Turnstile on sign-up, sign-in, password reset and reports. |
-| `gftv-theme.md`, `gftv-official.md`, `update-bar-spec.md`, `i18n-retrofit-spec.md`, `telethon-richmessage-retrofit.md`, `gftv-retrofit-*.md` | The GFTV specifications this site follows. |
+| `gftv-theme.md`, `gftv-official.md`, `update-bar-spec.md`, `i18n-retrofit-spec.md`, `telethon-richmessage-retrofit.md`, `gftv-retrofit-*.md`, `email-verification.md` (in `docs/`) | The GFTV specifications this site follows. |
 | `gftv-flag.png`, `PROXIMA NOVA FONT.woff2` | Source assets. The site uses a 72 by 48 copy of the flag and a renamed copy of the font. |
 
 ## Setting it up
 
-Follow [SETUP.md](SETUP.md): the database, Vercel, the Telegram bot, and staff
+Follow [SETUP.md](SETUP.md): the database, Vercel, the Telegram bot, email, and staff
 access, each with a check at the end.
 
 In short, staff with `is_admin` or `is_editor` on their GFTV account sign in at

@@ -1,13 +1,15 @@
 // POST /api/auth/recover { action, ... }
 //
-// A forgotten password. There is no email, so recovery asks for two of the
-// three things an owner can have, and the password is the one missing:
+// A forgotten password, the Telegram way (the email way is /api/email/reset,
+// docs/email-verification.md). Recovery asks for two of the three things an
+// owner can have, and the password is the one missing:
 //
 //   1. a Telegram code, sent to the chat linked in settings, and
 //   2. the second factor: an authenticator code, a passkey or a backup code.
 //
-// Without a linked Telegram account a forgotten password cannot be reset,
-// and the page says so rather than offering a path that does not exist.
+// Without a linked Telegram account this way cannot reset the password, and
+// the page says so, pointing to the email way rather than a path that does
+// not exist.
 // A lost second factor is not this route: sign in with the password and a
 // backup code instead.
 //

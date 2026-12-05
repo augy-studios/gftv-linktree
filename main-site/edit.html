@@ -276,6 +276,46 @@
                             </div>
                             <p class="field-hint" data-i18n="telegram.why">With Telegram linked, you can sign in with a code sent there, and reset a forgotten password.</p>
                         </div>
+                        <div class="panel-section" id="emailBox" hidden>
+                            <div class="factor-row">
+                                <div class="what"><span data-icon="mail"></span><div><span data-i18n="email.title">Email</span><small id="emailState"></small></div></div>
+                                <div class="row">
+                                    <button class="btn btn-small" type="button" id="emailAdd" hidden><span data-i18n="email.confirm">Confirm my email</span></button>
+                                    <button class="btn btn-small" type="button" id="emailAddAddress" hidden><span data-i18n="email.add-address">Add an email address</span></button>
+                                    <button class="btn btn-small btn-quiet" type="button" id="emailChange" hidden><span data-i18n="email.change">Change email</span></button>
+                                    <button class="btn btn-small btn-quiet" type="button" id="emailRemove" hidden><span data-i18n="email.remove">Stop email codes</span></button>
+                                    <button class="btn btn-small btn-quiet" type="button" id="emailClear" hidden><span data-i18n="email.clear">Remove email address</span></button>
+                                </div>
+                            </div>
+                            <p class="field-hint" data-i18n="email.note-2fa">A backup second step when you sign in, and a way to reset a forgotten password.</p>
+                            <p class="muted small u-mt-05" id="emailRestingNote" role="status" hidden></p>
+                            <form class="u-mt-1" id="emailPasswordForm" novalidate hidden>
+                                <label class="field" id="emailNewField" hidden>
+                                    <span data-i18n="email.address-label">Email</span>
+                                    <input id="emailNew" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254">
+                                </label>
+                                <label class="field" id="emailPasswordField">
+                                    <span data-i18n="email.password-label">Password</span>
+                                    <input id="emailPassword" type="password" autocomplete="current-password">
+                                </label>
+                                <div class="actions inline">
+                                    <button class="btn btn-primary btn-small" type="submit" id="emailPasswordSubmit"><span data-i18n="email.continue">Continue</span></button>
+                                    <button class="btn btn-quiet btn-small" type="button" id="emailPasswordCancel"><span data-i18n="email.cancel">Cancel</span></button>
+                                </div>
+                            </form>
+                            <form class="u-mt-1" id="emailCodeForm" novalidate hidden>
+                                <p class="small" id="emailSentNote"></p>
+                                <label class="field">
+                                    <span data-i18n="email.code-label">Code from the email</span>
+                                    <input class="code-input" id="emailCode" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" required>
+                                </label>
+                                <div class="actions inline">
+                                    <button class="btn btn-primary btn-small" type="submit" id="emailCodeSubmit"><span data-i18n="email.submit-code">Confirm</span></button>
+                                </div>
+                            </form>
+                            <div class="callout ok" id="emailNotice" role="status"></div>
+                            <div class="callout danger" id="emailError" role="alert"></div>
+                        </div>
                     </section>
 
                     <section class="glass-card panel">

@@ -2,7 +2,7 @@
 // Vercel sends Authorization: Bearer $CRON_SECRET; anything else is refused.
 //
 // Sweeps what expiry-on-read misses: sessions, challenges, Telegram link
-// tokens, rate limit buckets (which include the day's flags on connections
+// tokens, emailed codes (docs/email-verification.md), rate limit buckets (which include the day's flags on connections
 // and devices), and pages abandoned before setup finished. Clears device
 // hashes from audit entries older than VISITOR_HASH_DAYS; bans keep theirs
 // until staff lift them.
@@ -18,6 +18,7 @@ import { route, send } from '../_lib/http.js';
 import { database, TABLES } from '../_lib/supabase.js';
 import { optionalEnv } from '../_lib/env.js';
 import { safeEqual } from '../_lib/crypto.js';
+import { TABLES as EMAIL_TABLES } from '../_lib/email/config.js';
 import { DORMANT_AFTER_DAYS, DORMANCY_WARNING_DAYS, dormantFrom, linkHost, lookupUrl } from '../_lib/validate.js';
 import { sendRichTelegram, telegramConfigured } from '../_lib/telegram.js';
 import { dormancyMessage } from '../_lib/telegram-messages.js';
@@ -252,6 +253,7 @@ export default route('cron/cleanup', async (request, response) => {
     challenges: database().from(TABLES.challenges).delete().lt('expires_at', now).select('id'),
     webauthn: database().from(TABLES.webauthn).delete().lt('expires_at', now).select('id'),
     telegramLinks: database().from(TABLES.telegramLinks).delete().lt('expires_at', dayAgo).select('id'),
+    emailCodes: database().from(EMAIL_TABLES.codes).delete().lt('expires_at', now).select('id'),
     rateLimits: database().from('gftvonelink_rate_limits').delete().lt('window_start', dayAgo).select('bucket'),
     abandonedPages: database().from(TABLES.pages).delete().eq('status', 'pending').lt('created_at', dayAgo).select('id'),
     visitorHashes: database().from(TABLES.audit).update({ visitor_hash: null }).not('visitor_hash', 'is', null).lt('created_at', visitorCutoff).select('id'),

@@ -2,24 +2,41 @@
 
 import '../app.js';
 import '../visitor.js';
-import { t as translate, onChange } from '../../assets/i18n/i18n.js';
+import { t as translate, onChange, getLocale } from '../../assets/i18n/i18n.js';
 import { api, post } from '../api.js';
 import { withBusy, toast } from '../ui.js';
 import { normaliseSlugInput } from '../slug-check.js';
 import { passkeysSupported, usePasskey, passkeyErrorCode } from '../passkeys.js';
 import { humanCheck } from '../turnstile.js';
+import { setEmailUi, showEmailResting } from '../email-ui.js';
+import { wireEmailButton, followEmailLink } from '../email-sign-in.js';
 
 const byId = (id) => document.getElementById(id);
 let challenge = null;
 let method = null;
 // Turnstile on the password step (turnstile.js).
 const check = humanCheck(byId('humanCheck'));
+// Email as a second step (docs/email-verification.md): its strings, in the
+// reader's language.
+setEmailUi({ t: translate, locale: getLocale, onLanguageChange: onChange });
+let emailWired = false;
+
+// Where to go once signed in: the editor, or the link from a confirming
+// email that was opened while signed out (email-account.js sends it here as
+// ?next=). Nothing else is followed.
+function afterSignIn() {
+  const next = new URLSearchParams(window.location.search).get('next');
+  if (typeof next === 'string' && /^\/edit\?emailConfirm=[A-Za-z0-9_-]{32,64}$/.test(next)) {
+    return next;
+  }
+  return '/edit';
+}
 
 // Somebody already signed in goes straight to their editor.
 api('/api/auth/session')
   .then((session) => {
     if (session.signedIn) {
-      window.location.replace('/edit');
+      window.location.replace(afterSignIn());
     }
   })
   .catch(() => {});
@@ -41,13 +58,13 @@ byId('passwordForm').addEventListener('submit', (event) => {
     }
     challenge = data.challenge;
     byId('password').value = '';
-    showFactors(data.methods);
+    showFactors(data.methods, data.emailQuota);
   });
 });
 
 // After the password: show only the second factors this page has (and this
 // browser can use), and open the first of them.
-function showFactors(methods) {
+function showFactors(methods, emailQuota) {
   // A passkey counts only when the browser supports them.
   let passkeyUsable = methods.passkey;
   if (passkeyUsable) {
@@ -57,6 +74,7 @@ function showFactors(methods) {
     totp: methods.totp,
     passkey: passkeyUsable,
     telegram: methods.telegram,
+    email: methods.email === true,
     backup: true,
   };
   document.querySelectorAll('#methodPicker [data-method]').forEach((button) => { button.hidden = !usable[button.dataset.method]; });
@@ -71,8 +89,28 @@ function showFactors(methods) {
     firstMethod = 'passkey';
   } else if (usable.telegram) {
     firstMethod = 'telegram';
+  } else if (usable.email) {
+    firstMethod = 'email';
   } else {
     firstMethod = 'backup';
+  }
+  // "Email me a code" greys out while the day's email is used up. Wired once;
+  // it always sends for the current challenge.
+  if (!emailWired) {
+    wireEmailButton({
+      button: byId('emailSend'),
+      note: byId('emailRestingNote'),
+      errorBox: byId('codeError'),
+      quota: emailQuota,
+      send: () => post('/api/auth/verify', { challenge, method: 'email-send' }),
+      onSent: (message) => {
+        toast(message);
+        byId('code').focus();
+      },
+    });
+    emailWired = true;
+  } else {
+    showEmailResting(byId('emailSend'), byId('emailRestingNote'), emailQuota);
   }
   pick(firstMethod);
   const heading = document.querySelector('#stepFactor h1');
@@ -80,7 +118,7 @@ function showFactors(methods) {
   heading.focus();
 }
 
-const HELP = { totp: 'login.help-totp', passkey: 'login.help-passkey', telegram: 'login.help-telegram', backup: 'login.help-backup' };
+const HELP = { totp: 'login.help-totp', passkey: 'login.help-passkey', telegram: 'login.help-telegram', email: 'email.sign-in-help', backup: 'login.help-backup' };
 
 // Switch to one second factor: press its button, and set the help, the code
 // field (digits only for the authenticator and Telegram) and which rows show.
@@ -94,7 +132,7 @@ function pick(name) {
   code.value = '';
   byId('codeError').textContent = '';
   let numeric = false;
-  if (name === 'totp' || name === 'telegram') {
+  if (name === 'totp' || name === 'telegram' || name === 'email') {
     numeric = true;
   }
   if (numeric) {
@@ -110,6 +148,8 @@ function pick(name) {
     labelKey = 'field.backup-code';
   } else if (name === 'telegram') {
     labelKey = 'field.telegram-code';
+  } else if (name === 'email') {
+    labelKey = 'email.code-label';
   } else {
     labelKey = 'field.code';
   }
@@ -118,6 +158,13 @@ function pick(name) {
   byId('codeSubmitRow').hidden = name === 'passkey';
   byId('passkeyRow').hidden = name !== 'passkey';
   byId('telegramSendRow').hidden = name !== 'telegram';
+  byId('emailSendRow').hidden = name !== 'email';
+  // The resting line shows only with the Email method, and only while resting.
+  let restingHidden = true;
+  if (name === 'email' && byId('emailSend').dataset.resting === 'true') {
+    restingHidden = false;
+  }
+  byId('emailRestingNote').hidden = restingHidden;
 }
 
 document.querySelectorAll('#methodPicker [data-method]').forEach((button) => {
@@ -130,7 +177,7 @@ onChange(() => {
 });
 
 function signedIn() {
-  window.location.replace('/edit');
+  window.location.replace(afterSignIn());
 }
 
 function handleExpiry(error) {
@@ -186,4 +233,12 @@ byId('startOver').addEventListener('click', () => {
   byId('stepFactor').hidden = true;
   byId('stepPassword').hidden = false;
   byId('password').focus();
+});
+
+// Opened from the emailed sign-in link (/login#email=<token>): signs in this
+// browser, the one that asked for the email, with no password step.
+followEmailLink({
+  statusBox: byId('emailLinkStatus'),
+  useLink: (link) => post('/api/auth/verify', { method: 'email-link', link }),
+  onSignedIn: signedIn,
 });

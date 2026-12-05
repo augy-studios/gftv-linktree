@@ -14,6 +14,8 @@ import { fillAvatar } from '../avatar.js';
 import { editAvatar } from '../avatar-composer.js';
 import { drawColumns, fillBarList, dayLabel } from '../insights.js';
 import { wireSlugCheck, normaliseSlugInput } from '../slug-check.js';
+import { setEmailUi } from '../email-ui.js';
+import { startEmailBox } from '../email-account.js';
 
 const byId = (id) => document.getElementById(id);
 let page = null;
@@ -1845,3 +1847,10 @@ byId('signOut').addEventListener('click', async () => {
 
 onChange(render);
 load();
+
+// The Email box under Security > Ways back in (docs/email-verification.md). It
+// asks /api/email/address for itself, and stays hidden while the site sends
+// no email. Opened from a confirming email while signed out, it goes to
+// sign in and comes back.
+setEmailUi({ t: translate, locale: getLocale, onLanguageChange: onChange });
+startEmailBox();
