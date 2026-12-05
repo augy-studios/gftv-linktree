@@ -42,6 +42,7 @@ import { deleteAvatarFile } from '../_lib/avatar.js';
 import { PAGE_SIZE, offsetOf, searchTerm, pattern } from '../_lib/admin.js';
 import { linkCapFor, linksUsed } from '../_lib/link-cap.js';
 import { previousSlugs } from '../_lib/slug-changes.js';
+import { TABLES as EMAIL_TABLES } from '../_lib/email/config.js';
 
 const PAGE_COLUMNS = 'id, slug, display_name, bio, avatar_path, status, ban_reason, banned_at, created_at, activated_at, telegram_chat_id, redirect_url, last_sign_in_at, needs_review, reviewed_at, quarantined_at, quarantine_reason, team_verified_at, team_role';
 
@@ -93,9 +94,79 @@ async function pageDetail(response, id) {
   });
 }
 
+function rowsOf(result) {
+  if (result.error) {
+    throw result.error;
+  }
+  if (!result.data) {
+    return [];
+  }
+  return result.data;
+}
+
+// The confirmed email addresses among ids: a page counts when its confirmed
+// address is still its email (docs/email-verification.md). Read on its own
+// and allowed to fail, so the list still loads where migration 018 has not
+// run; those pages then show no email.
+async function confirmedEmails(ids) {
+  const confirmed = new Set();
+  try {
+    const [pages, confirmations] = await Promise.all([
+      database().from(TABLES.pages).select('id, email').in('id', ids),
+      database().from(EMAIL_TABLES.confirmed).select('user_id, email').in('user_id', ids),
+    ]);
+    const current = new Map(rowsOf(pages).map((row) => [row.id, row.email]));
+    for (const row of rowsOf(confirmations)) {
+      const email = current.get(row.user_id);
+      if (typeof email === 'string' && email === String(row.email).toLowerCase()) {
+        confirmed.add(row.user_id);
+      }
+    }
+  } catch (cause) {
+    let detail = cause;
+    if (cause !== null && cause !== undefined && cause.message !== null && cause.message !== undefined) {
+      detail = cause.message;
+    }
+    console.warn('[onelink] admin pages, confirmed emails not read:', detail);
+  }
+  return confirmed;
+}
+
+// The ways each page can get through its second step, for the list's pills:
+// { totp, passkeys, backupCodes, telegram, emailConfirmed } by page id. passkeys and
+// backupCodes are counts (unused backup codes only).
+async function verificationMethods(ids) {
+  const methods = new Map();
+  if (ids.length === 0) {
+    return methods;
+  }
+  const [secrets, passkeys, codes, emails] = await Promise.all([
+    database().from(TABLES.pages).select('id, totp_secret, telegram_chat_id').in('id', ids),
+    database().from(TABLES.passkeys).select('page_id').in('page_id', ids),
+    database().from(TABLES.recoveryCodes).select('page_id').in('page_id', ids).eq('used', false),
+    confirmedEmails(ids),
+  ]);
+  for (const row of rowsOf(secrets)) {
+    methods.set(row.id, { totp: Boolean(row.totp_secret), passkeys: 0, backupCodes: 0, telegram: Boolean(row.telegram_chat_id), emailConfirmed: emails.has(row.id) });
+  }
+  for (const row of rowsOf(passkeys)) {
+    const entry = methods.get(row.page_id);
+    if (entry) {
+      entry.passkeys += 1;
+    }
+  }
+  for (const row of rowsOf(codes)) {
+    const entry = methods.get(row.page_id);
+    if (entry) {
+      entry.backupCodes += 1;
+    }
+  }
+  return methods;
+}
+
 // One row of the pages list, with its link and report counts (embedded as
-// [{ count }]) and its latest old name.
-function listRow(row, renames) {
+// [{ count }]), its latest old name and its verification methods.
+function listRow(row, renames, methods) {
   let linkCount = 0;
   if (row.links) {
     const linkTally = row.links[0];
@@ -115,7 +186,11 @@ function listRow(row, renames) {
   if (rename) {
     renamedFrom = rename;
   }
-  return adminPageRow(row, { linkCount, reportCount, renamedFrom });
+  let verification = null;
+  if (methods.has(row.id)) {
+    verification = methods.get(row.id);
+  }
+  return adminPageRow(row, { linkCount, reportCount, renamedFrom, verification });
 }
 
 // GET ?q=&status=&offset=: one page of pages, filtered by status and search.
@@ -162,7 +237,8 @@ async function pageList(request, response) {
   if (data) {
     rows = data;
   }
-  const renames = await previousSlugs(rows.map((row) => row.id));
+  const ids = rows.map((row) => row.id);
+  const [renames, methods] = await Promise.all([previousSlugs(ids), verificationMethods(ids)]);
   let total = 0;
   if (count !== null && count !== undefined) {
     total = count;
@@ -171,7 +247,7 @@ async function pageList(request, response) {
     total,
     offset,
     pageSize: PAGE_SIZE,
-    pages: rows.map((row) => listRow(row, renames)),
+    pages: rows.map((row) => listRow(row, renames, methods)),
   });
 }
 

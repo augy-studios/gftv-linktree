@@ -712,6 +712,36 @@ function refreshLists() {
 }
 
 // One page in the pages list: its address and name, what is notable about
+// One pill for each way the page can get through its second step: the
+// authenticator app, its passkeys, unused backup codes, Telegram, and a
+// confirmed email address. An older answer without them shows Telegram only.
+function verificationBadges(page) {
+  const methods = page.verification;
+  if (!methods) {
+    if (page.telegramLinked) {
+      return [badge(translate('factor.telegram'))];
+    }
+    return [];
+  }
+  const tags = [];
+  if (methods.totp) {
+    tags.push(badge(translate('factor.totp')));
+  }
+  if (methods.passkeys > 0) {
+    tags.push(badge(translate('security.passkey-count', { count: methods.passkeys, n: formatNumber(methods.passkeys) })));
+  }
+  if (methods.backupCodes > 0) {
+    tags.push(badge(translate('factor.backup-codes')));
+  }
+  if (methods.telegram) {
+    tags.push(badge(translate('factor.telegram')));
+  }
+  if (methods.emailConfirmed) {
+    tags.push(badge(translate('factor.email')));
+  }
+  return tags;
+}
+
 // it, its badges and counts, and the actions.
 function pageRow(page) {
   // An empty string still goes in, as an empty text node.
@@ -739,10 +769,7 @@ function pageRow(page) {
   if (page.reportCount) {
     reportCountTag = badge(translate('admin.report-count', { count: page.reportCount, n: formatNumber(page.reportCount) }), 'warn');
   }
-  let telegramTag = null;
-  if (page.telegramLinked) {
-    telegramTag = badge(translate('factor.telegram'));
-  }
+  const methodTags = verificationBadges(page);
   const info = createElement('div', {}, [
     createElement('div', { class: 'primary' }, [createElement('a', { class: 'text-link', href: `/${page.slug}`, target: '_blank', rel: 'noopener noreferrer', text: `/${page.slug}` }), nameSuffix]),
     createElement('div', { class: 'secondary', text: translate('admin.created', { when: formatDate(page.createdAt) }) }),
@@ -754,7 +781,7 @@ function pageRow(page) {
       ...pageBadges(page),
       badge(translate('admin.link-count', { count: page.linkCount, n: formatNumber(page.linkCount) })),
       reportCountTag,
-      telegramTag,
+      ...methodTags,
     ]),
   ]);
   return createElement('li', { class: 'data-row' }, [

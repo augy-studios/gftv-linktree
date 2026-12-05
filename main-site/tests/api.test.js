@@ -409,6 +409,8 @@ test('moderation: remove a link, ban a page, roles, and the audit log', async ()
   const pages = await editor.call(adminPages, { query: { q: 'aug' } });
   assert.equal(pages.json.pages.length, 1);
   assert.deepEqual(leaks(pages.json), []);
+  // The pills in the pages list: each way through the second step.
+  assert.deepEqual(pages.json.pages[0].verification, { totp: true, passkeys: 0, backupCodes: 10, telegram: false, emailConfirmed: false });
   const pageId = pages.json.pages[0].id;
   assert.equal((await editor.call(adminPages, { method: 'POST', body: { action: 'ban', id: pageId, reason: 'scam' } })).json.error, 'admin_only');
   assert.equal((await editor.call(adminAudit)).json.error, 'admin_only');

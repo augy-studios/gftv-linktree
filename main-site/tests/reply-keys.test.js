@@ -403,7 +403,8 @@ test('replies: the staff dashboard', async () => {
 
   const pages = (await admin.call(adminPages)).json;
   assert.deepEqual(keysOf(pages), ['offset', 'ok', 'pageSize', 'pages', 'total']);
-  assert.deepEqual(keysOf(pages.pages[0]), [...ADMIN_PAGE, 'linkCount', 'renamedFrom', 'reportCount'].sort());
+  assert.deepEqual(keysOf(pages.pages[0]), [...ADMIN_PAGE, 'linkCount', 'renamedFrom', 'reportCount', 'verification'].sort());
+  assert.deepEqual(keysOf(pages.pages[0].verification), ['backupCodes', 'emailConfirmed', 'passkeys', 'telegram', 'totp']);
 
   const detail = (await admin.call(adminPages, { query: { id: pageId } })).json;
   assert.deepEqual(keysOf(detail), ['linkCap', 'links', 'ok', 'page', 'reports']);

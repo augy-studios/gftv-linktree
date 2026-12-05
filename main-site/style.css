@@ -381,6 +381,11 @@ img, svg { display: block; max-width: 100%; }
   transition: transform var(--motion) ease;
 }
 .modal.wide { max-width: 30rem; }
+/* Nothing in a modal may be wider than it: long words, addresses and
+   preformatted text (a page's bio in the staff page view) wrap instead of
+   making it scroll sideways. */
+.modal { overflow-wrap: anywhere; }
+.modal pre { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; }
 .modal-backdrop.hidden .modal { transform: translateY(8px) scale(0.98); }
 .modal-head {
   display: flex;
@@ -1717,6 +1722,8 @@ button.stat:hover { background: var(--surface-hover); transform: translateY(-2px
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
 }
+/* Grid cells may shrink below their longest word, so wrapping can work. */
+.data-row > * { min-width: 0; }
 .data-row .primary { font-weight: 600; overflow-wrap: anywhere; }
 .data-row .secondary { color: var(--text-muted-strong); font-size: 0.875rem; overflow-wrap: anywhere; }
 .data-row .tags { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.35rem; }
