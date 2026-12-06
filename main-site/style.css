@@ -2127,6 +2127,10 @@ button.con-pill:focus-visible { outline: 2px solid var(--focus-ring); outline-of
 /* The picker, like a con app's list: tabs, a search, regions, then the cons
    by month, each a row that ticks on and off. */
 .con-picker { display: flex; flex-direction: column; max-width: 34rem; height: min(44rem, calc(100dvh - 2rem)); overflow: hidden; }
+/* Only the list gives up room: with hundreds of cons it would otherwise
+   squeeze the tabs, search and regions (the regions, which scroll sideways,
+   down to nothing). */
+.con-picker > * { flex: none; }
 .con-picker .modal-head { align-items: flex-start; }
 .con-eyebrow { display: flex; align-items: center; gap: 0.3rem; font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.08em; color: var(--brand-text); }
 .con-eyebrow svg { width: 14px; height: 14px; }
@@ -2155,7 +2159,7 @@ button.con-pill:focus-visible { outline: 2px solid var(--focus-ring); outline-of
 }
 .con-regions button[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: transparent; }
 .con-count { margin: 0.6rem 0 0.35rem; font-size: 0.8125rem; color: var(--text-muted); }
-.con-list { flex: 1 1 auto; min-height: 0; margin-inline: -0.5rem; padding: 0 0.5rem 0.5rem; overflow-y: auto; overscroll-behavior: contain; }
+.con-list { flex: 1 1 0; min-height: 0; margin-inline: -0.5rem; padding: 0 0.5rem 0.5rem; overflow-y: auto; overscroll-behavior: contain; }
 .con-month {
   position: sticky;
   top: 0;
