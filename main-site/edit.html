@@ -181,7 +181,7 @@
                             <button class="btn btn-primary btn-small" type="button" id="consOpen" aria-haspopup="dialog" aria-controls="consModal"><span data-icon="plus"></span><span data-i18n="cons.add">Add cons</span></button>
                         </div>
                         <p class="muted small u-mt-075" data-i18n="cons.editor-body">Show which furry conventions you'll be at, and the ones you've been to. They appear under your name as pills, each with its country's flag. Dates and statuses come from GFTV FURST.</p>
-                        <ul class="con-pills editable u-mt-075" id="consPicked" aria-label="Your cons" data-i18n-attr="aria-label:cons.editor-list"></ul>
+                        <div class="cons-picked u-mt-075" id="consPicked" role="group" aria-label="Your cons" data-i18n-attr="aria-label:cons.editor-list"></div>
                         <p class="empty-state cons-empty" id="consEmpty" hidden data-i18n="cons.editor-empty">No cons yet. Add the ones you're going to, or have been to.</p>
                         <div class="factor-row u-mt-075">
                             <div class="what">
@@ -458,6 +458,7 @@
                 <button type="button" data-region="europe" aria-pressed="false" data-i18n="cons.region-europe">Europe</button>
                 <button type="button" data-region="americas" aria-pressed="false" data-i18n="cons.region-americas">Americas</button>
                 <button type="button" data-region="africa" aria-pressed="false" data-i18n="cons.region-africa">Africa</button>
+                <button type="button" data-region="online" aria-pressed="false" data-i18n="cons.region-online">Online</button>
             </div>
             <p class="con-count" id="consCount" role="status" aria-live="polite"></p>
             <div class="con-list" id="consList" aria-busy="true"></div>

@@ -2068,7 +2068,10 @@ button.con-pill:focus-visible { outline: 2px solid var(--focus-ring); outline-of
 .con-flag { flex: none; width: 24px; height: 24px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 1px var(--border); }
 .con-flag.big { width: 32px; height: 32px; }
 .con-flag-none { display: inline-flex; align-items: center; justify-content: center; background: var(--surface-active); color: var(--text-muted); }
-.con-flag-none svg { width: 60%; height: 60%; }
+.con-flag-none .icon { width: 62%; height: 62%; }
+.con-flag-none .icon svg { width: 100%; height: 100%; }
+.con-flag-online { color: var(--brand-text); }
+.con-flag-online .icon { width: 74%; height: 74%; }
 .con-name { min-width: 0; overflow-wrap: anywhere; }
 .con-when { flex: none; color: var(--con-muted, var(--text-muted)); font-size: 0.75rem; font-weight: 600; }
 .con-pill.past { opacity: 0.82; }
@@ -2136,6 +2139,12 @@ button.con-pill:focus-visible { outline: 2px solid var(--focus-ring); outline-of
 /* The editor: the cons picked so far, each with a remove button. */
 .cons-empty { padding: 1rem; }
 .con-pills.editable { justify-content: flex-start; }
+.cons-picked { display: grid; gap: 0.9rem; }
+.cons-picked:empty { display: none; }
+.cons-picked-group + .cons-picked-group { padding-top: 0.9rem; border-top: 1px solid var(--border); }
+.cons-picked-label { display: flex; align-items: center; gap: 0.45rem; margin: 0 0 0.5rem; font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.03em; color: var(--text-muted); }
+.cons-picked-count { min-width: 1.4rem; padding: 0.05rem 0.4rem; border-radius: 999px; background: var(--surface-active); font-size: 0.75rem; text-align: center; color: var(--text); }
+.cons-picked-note { font-weight: 500; font-size: 0.75rem; }
 .cons-style { display: grid; gap: 0.55rem; padding: 0.85rem; border: 1px solid var(--border); border-radius: 14px; }
 .cons-style-title { display: flex; align-items: center; gap: 0.4rem; font-weight: 700; }
 .cons-style-title svg { width: 16px; height: 16px; }

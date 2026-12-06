@@ -128,6 +128,25 @@ export function flagNode(country, className = 'con-flag') {
   return globe;
 }
 
+// An online con: GFTV FURST files it under the region "Online", not a country.
+export function isOnline(con) {
+  if (con.country || typeof con.region !== 'string') {
+    return false;
+  }
+  return con.region.trim().toLowerCase() === 'online';
+}
+
+// What sits where a con's flag goes: a VR headset for an online con, else
+// its flag (or the globe).
+export function conMark(con, className = 'con-flag') {
+  if (isOnline(con)) {
+    const headset = createElement('span', { class: `${className} con-flag-none con-flag-online` });
+    headset.append(iconNode('vr'));
+    return headset;
+  }
+  return flagNode(con.country, className);
+}
+
 // --- continents, for the picker's region tabs -----------------------------------
 
 const CONTINENT_CODES = {
@@ -188,7 +207,7 @@ export function conPill(con, { onClick = null, past = false, tag = 'button' } = 
     }
   }
   const children = [
-    flagNode(con.country),
+    conMark(con),
     createElement('span', { class: 'con-name', text: con.name }),
     createElement('span', { class: 'con-when', text: when }),
   ];
@@ -226,7 +245,7 @@ export function conFlagButton(con, { past = false } = {}) {
     'aria-label': conSummary(con),
     title: conSummary(con),
     onclick: () => openConSheet(con),
-  }, [flagNode(con.country)]);
+  }, [conMark(con)]);
 }
 
 // --- the con's sheet ------------------------------------------------------------
@@ -296,7 +315,7 @@ export function openConSheet(con) {
   // replaceChildren() would print a null (no link) as the text "null".
   const parts = [
     createElement('div', { class: 'modal-head' }, [
-      createElement('div', { class: 'con-sheet-where' }, [flagNode(con.country, 'con-flag big'), createElement('span', { text: region })]),
+      createElement('div', { class: 'con-sheet-where' }, [conMark(con, 'con-flag big'), createElement('span', { text: region })]),
       close,
     ]),
     createElement('h2', { id: 'conSheetTitle', class: 'con-sheet-title', text: con.name }),

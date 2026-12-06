@@ -12,7 +12,7 @@ import { t as translate, getLocale } from '../assets/i18n/i18n.js';
 import { api } from './api.js';
 import { openModal, closeModal, createElement, errorText, toast } from './ui.js';
 import { iconNode, hydrateIcons } from './icons.js';
-import { conDates, conEnded, conPill, conSummary, continentOf, flagNode, statusKey, statusLabel, todayLocal, WARN_STATUSES } from './furcons.js';
+import { conDates, conEnded, conPill, conSummary, conMark, continentOf, isOnline, statusKey, statusLabel, todayLocal, WARN_STATUSES } from './furcons.js';
 
 const MAX_PICKED = 60;
 const SAVE_AFTER_MS = 700;
@@ -39,7 +39,35 @@ let warnFor = null;
 
 // --- the box in the Profile tab --------------------------------------------------
 
-// The picked cons as pills with a remove button each, and the switch.
+// A picked con as a pill with its remove button.
+function pickedItem(con, past) {
+  const remove = createElement('button', {
+    class: 'con-remove',
+    type: 'button',
+    'aria-label': translate('cons.remove', { name: con.name }),
+    title: translate('cons.remove', { name: con.name }),
+    onclick: () => removeCon(con.id, remove),
+  });
+  remove.append(iconNode('close'));
+  return createElement('li', { class: 'con-picked' }, [conPill(con, { past }), remove]);
+}
+
+// One labelled group of picked cons, with how many there are. note: a word
+// beside the label, such as that the group is hidden on the page.
+function pickedGroup(id, label, cons, past, note) {
+  const heading = createElement('h4', { class: 'cons-picked-label', id }, [
+    createElement('span', { text: label }),
+    createElement('span', { class: 'cons-picked-count', text: String(cons.length) }),
+  ]);
+  if (note) {
+    heading.append(createElement('span', { class: 'cons-picked-note', text: note }));
+  }
+  const list = createElement('ul', { class: 'con-pills editable', 'aria-labelledby': id }, cons.map((con) => pickedItem(con, past)));
+  return createElement('section', { class: 'cons-picked-group' }, [heading, list]);
+}
+
+// The picked cons in two groups, Upcoming (soonest first) and Been there
+// (most recent first), each pill with a remove button, and the switches.
 export function renderConsBox() {
   const page = getPage();
   if (!page) {
@@ -49,19 +77,21 @@ export function renderConsBox() {
   if (Array.isArray(page.attending)) {
     cons = page.attending;
   }
-  const list = byId('consPicked');
   const today = todayLocal();
-  list.replaceChildren(...cons.map((con) => {
-    const remove = createElement('button', {
-      class: 'con-remove',
-      type: 'button',
-      'aria-label': translate('cons.remove', { name: con.name }),
-      title: translate('cons.remove', { name: con.name }),
-      onclick: () => removeCon(con.id, remove),
-    });
-    remove.append(iconNode('close'));
-    return createElement('li', { class: 'con-picked' }, [conPill(con, { past: conEnded(con, today) }), remove]);
-  }));
+  const coming = cons.filter((con) => !conEnded(con, today));
+  const past = cons.filter((con) => conEnded(con, today)).reverse();
+  const groups = [];
+  if (coming.length > 0) {
+    groups.push(pickedGroup('consPickedComing', translate('cons.tab-upcoming'), coming, false, null));
+  }
+  if (past.length > 0) {
+    let note = null;
+    if (page.showAttended === false) {
+      note = translate('cons.editor-past-hidden');
+    }
+    groups.push(pickedGroup('consPickedPast', translate('cons.tab-past'), past, true, note));
+  }
+  byId('consPicked').replaceChildren(...groups);
   byId('consEmpty').hidden = cons.length > 0;
   byId('consAttendedToggle').checked = page.showAttended !== false;
   let minimal = { coming: false, attended: false };
@@ -176,6 +206,9 @@ function matchesRegion(con) {
   if (region === 'all') {
     return true;
   }
+  if (region === 'online') {
+    return isOnline(con);
+  }
   return continentOf(con.country) === region;
 }
 
@@ -259,7 +292,7 @@ function optionRow(con) {
     'data-id': con.id,
     'aria-label': conSummary(con),
   }, [
-    flagNode(con.country),
+    conMark(con),
     createElement('span', { class: 'con-option-text' }, [
       createElement('span', { class: 'con-option-name', text: con.name }),
       createElement('span', { class: 'con-option-meta', text: meta.join(' · ') }),
