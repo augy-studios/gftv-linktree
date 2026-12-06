@@ -293,7 +293,8 @@ export function openConSheet(con) {
   if (conEnded(con)) {
     ended = createElement('span', { class: 'con-chip ended', text: translate('cons.ended') });
   }
-  dialog.replaceChildren(
+  // replaceChildren() would print a null (no link) as the text "null".
+  const parts = [
     createElement('div', { class: 'modal-head' }, [
       createElement('div', { class: 'con-sheet-where' }, [flagNode(con.country, 'con-flag big'), createElement('span', { text: region })]),
       close,
@@ -310,7 +311,8 @@ export function openConSheet(con) {
       ' ',
       createElement('a', { class: 'text-link', href: FURST_URL, target: '_blank', rel: 'noopener', text: 'GFTV FURST' }),
     ]),
-  );
+  ];
+  dialog.replaceChildren(...parts.filter(Boolean));
   hydrateIcons(dialog);
   openModal(SHEET_ID);
 }
