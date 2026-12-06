@@ -1601,6 +1601,55 @@ try {
   }
   assert.ok(staffEntries.includes('staff.login'), 'the editor\'s sign-in');
   await adminDesk.screenshot({ path: shot('admin-audit') });
+
+  // Exporting: the dialog opens on the last 30 days with every kind ticked;
+  // a backwards range and no kinds are refused; JSON with two kinds holds only
+  // those, and no hashes; text with every kind has the heading and the export
+  // just made.
+  await adminDesk.click('#auditExport');
+  await adminDesk.waitForSelector('#exportModal:not(.hidden)');
+  const today = await adminDesk.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
+  assert.equal(await adminDesk.inputValue('#exportTo'), today);
+  assert.equal(await adminDesk.locator('input[name="exportCategory"]:checked').count(), 7);
+  await adminDesk.screenshot({ path: shot('admin-audit-export') });
+  const firstDay = await adminDesk.inputValue('#exportFrom');
+  await adminDesk.fill('#exportFrom', '2099-01-01');
+  await adminDesk.click('#exportSubmit');
+  await waitForText(adminDesk, '#exportError', 'Pick both dates, with the first on or before the last.');
+  await adminDesk.fill('#exportFrom', firstDay);
+  for (const box of await adminDesk.locator('input[name="exportCategory"]').all()) {
+    await box.uncheck();
+  }
+  await adminDesk.click('#exportSubmit');
+  await waitForText(adminDesk, '#exportError', 'Tick at least one kind of entry.');
+  await adminDesk.check('input[name="exportCategory"][value="mod."]');
+  await adminDesk.check('input[name="exportCategory"][value="staff."]');
+  await adminDesk.click('#exportFormat [data-format="json"]');
+  const [jsonDownload] = await Promise.all([adminDesk.waitForEvent('download'), adminDesk.click('#exportSubmit')]);
+  assert.equal(jsonDownload.suggestedFilename(), `onelink-audit-log-${firstDay}-to-${today}.json`);
+  const exportedJson = fs.readFileSync(await jsonDownload.path(), 'utf8');
+  const exported = JSON.parse(exportedJson);
+  assert.deepEqual(exported.categories, ['mod.', 'staff.']);
+  assert.equal(exported.count, exported.entries.length);
+  assert.ok(exported.entries.length > 0);
+  for (const entry of exported.entries) {
+    assert.ok(entry.action.startsWith('mod.') || entry.action.startsWith('staff.'), entry.action);
+  }
+  assert.ok(exported.entries.some((entry) => entry.action === 'mod.slug_blocked'));
+  assert.equal(/hash/i.test(exportedJson), false, 'no address or device hashes');
+  await adminDesk.waitForSelector('#exportModal.hidden', { state: 'attached' });
+  await adminDesk.click('#auditExport');
+  await adminDesk.waitForSelector('#exportModal:not(.hidden)');
+  await adminDesk.click('#exportFormat [data-format="txt"]');
+  const [textDownload] = await Promise.all([adminDesk.waitForEvent('download'), adminDesk.click('#exportSubmit')]);
+  assert.equal(textDownload.suggestedFilename(), `onelink-audit-log-${firstDay}-to-${today}.txt`);
+  const exportedText = fs.readFileSync(await textDownload.path(), 'utf8');
+  assert.ok(exportedText.startsWith('OneLink GFTV audit log\nExported: '), exportedText.slice(0, 80));
+  assert.ok(exportedText.includes(`Dates: ${firstDay} to ${today}`));
+  assert.ok(exportedText.includes('staff.audit_exported'), 'the JSON export above is logged');
+  assert.ok(exportedText.includes('  By: Staff: boss ('));
+  passed('dashboard audit log export (admin): last 30 days and every kind by default; refuses a backwards range and no kinds; JSON with moderation and staff only, no hashes; text with every kind, the heading and the earlier export');
+
   await openAdminTab(adminDesk, 'account');
   await waitForText(adminDesk, '#staffPasskeyList', 'No passkeys on this site yet.');
   await adminDesk.context().close();

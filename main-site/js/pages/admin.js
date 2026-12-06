@@ -1939,6 +1939,268 @@ loaders.audit = async (offset = auditOffset) => {
 byId('auditFilter').addEventListener('change', () => loaders.audit(0));
 
 // ---------------------------------------------------------------------------
+// Audit log export (admin)
+// ---------------------------------------------------------------------------
+//
+// The admin picks a date range, a format and which kinds of entries to take.
+// The dates are days in the admin's own time zone: the range runs from
+// midnight at the start of the first day to midnight at the end of the last,
+// sent to the server as exact times. The server sends the entries, oldest
+// first, up to its limit; the file is written here, in the admin's language.
+
+const EXPORT_DEFAULT_DAYS = 30;
+// The most entries in one file: EXPORT_LIMIT in api/admin/audit.js.
+const EXPORT_LIMIT = 10_000;
+let exportFormat = 'txt';
+
+const pad = (number, size = 2) => String(number).padStart(size, '0');
+
+// A day as YYYY-MM-DD, in local time.
+function dayText(date) {
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+// Local midnight at the start of a YYYY-MM-DD day, or null.
+function dayStart(text) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (!match) {
+    return null;
+  }
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  if (Number.isNaN(date.getTime())) {
+    return null;
+  }
+  return date;
+}
+
+// The offset from UTC at a moment, as +08:00.
+function offsetText(date) {
+  const minutes = -date.getTimezoneOffset();
+  let sign = '+';
+  if (minutes < 0) {
+    sign = '-';
+  }
+  const size = Math.abs(minutes);
+  return `${sign}${pad(Math.floor(size / 60))}:${pad(size % 60)}`;
+}
+
+// A moment as 2026-12-06 21:40:12 +08:00, in local time: the same in every
+// language, and it sorts.
+function stampText(value) {
+  const date = new Date(value);
+  return `${dayText(date)} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())} ${offsetText(date)}`;
+}
+
+// The time zone's name, as Asia/Singapore, or null where the browser does
+// not say.
+function zoneName() {
+  let name = null;
+  try {
+    name = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  } catch {
+    name = null;
+  }
+  if (typeof name === 'string' && name) {
+    return name;
+  }
+  return null;
+}
+
+// The admin's time zone, by name where the browser knows it, and offset.
+function zoneText() {
+  const name = zoneName();
+  const offset = `UTC${offsetText(new Date())}`;
+  if (name && name !== 'UTC' && name !== 'Etc/UTC') {
+    return `${name}, ${offset}`;
+  }
+  return offset;
+}
+
+function exportCategoryBoxes() {
+  return [...document.querySelectorAll('input[name="exportCategory"]')];
+}
+
+function showExportFormat() {
+  document.querySelectorAll('#exportFormat [data-format]').forEach((button) => {
+    button.setAttribute('aria-pressed', String(button.dataset.format === exportFormat));
+  });
+}
+
+// Opens the dialog with the last 30 days, up to today, and no messages.
+byId('auditExport').addEventListener('click', () => {
+  const today = new Date();
+  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (EXPORT_DEFAULT_DAYS - 1));
+  byId('exportFrom').value = dayText(start);
+  byId('exportTo').value = dayText(today);
+  byId('exportFrom').max = dayText(today);
+  byId('exportTo').max = dayText(today);
+  byId('exportZone').textContent = translate('admin.export-zone', { zone: zoneText(), limit: formatNumber(EXPORT_LIMIT) });
+  byId('exportNotice').textContent = '';
+  byId('exportError').textContent = '';
+  showExportFormat();
+  openModal('exportModal', { initialFocus: byId('exportFrom') });
+});
+
+byId('exportFormat').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-format]');
+  if (!button) {
+    return;
+  }
+  exportFormat = button.dataset.format;
+  showExportFormat();
+});
+
+// Hands a file to the browser to save.
+function saveFile(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// The category names, in the admin's language, for the file's heading.
+function categoryNames(categories) {
+  return categories.map((category) => translate(`admin.audit-${category.replace('.', '')}`)).join(', ');
+}
+
+// Who did it, as the audit tab says it, with their id when there is one.
+function exportActor(entry) {
+  let actor;
+  if (entry.actorType === 'staff') {
+    let name = '?';
+    if (entry.actorName) {
+      name = entry.actorName;
+    } else if (entry.actorId) {
+      name = entry.actorId;
+    }
+    actor = translate('admin.actor-staff', { name });
+  } else {
+    actor = translate(`admin.actor-${entry.actorType}`);
+  }
+  // A staff member with no name already reads as their id.
+  if (entry.actorId && (entry.actorType !== 'staff' || entry.actorName)) {
+    return `${actor} (${entry.actorId})`;
+  }
+  return actor;
+}
+
+// The text file: a heading, then one block per entry.
+function exportText(data, range) {
+  const lines = [
+    translate('admin.export-file-title'),
+    translate('admin.export-file-exported', { time: stampText(new Date()) }),
+    translate('admin.export-file-range', { from: range.fromDay, to: range.toDay, zone: zoneText() }),
+    translate('admin.export-file-types', { types: categoryNames(data.categories) }),
+    translate('admin.export-file-count', { n: String(data.entries.length) }),
+  ];
+  if (data.truncated) {
+    lines.push(translate('admin.export-file-truncated', { limit: String(data.limit) }));
+  }
+  for (const entry of data.entries) {
+    lines.push('', '-'.repeat(60), `${stampText(entry.createdAt)}  ${entry.action}`);
+    lines.push(`  ${translate('admin.export-file-actor', { actor: exportActor(entry) })}`);
+    if (entry.pageId) {
+      let page = translate('admin.export-file-page-gone');
+      if (entry.pageSlug) {
+        page = entry.pageSlug;
+      }
+      lines.push(`  ${translate('admin.export-file-page', { page: `${page} (${entry.pageId})` })}`);
+    }
+    lines.push(`  ${translate('admin.export-file-id', { id: entry.id })}`);
+    if (entry.details && Object.keys(entry.details).length) {
+      lines.push(`  ${translate('admin.export-file-details')}`);
+      for (const line of JSON.stringify(entry.details, null, 2).split('\n')) {
+        lines.push(`    ${line}`);
+      }
+    }
+  }
+  return `${lines.join('\n')}\n`;
+}
+
+// The JSON file: the range and choices, then the entries as the server sent
+// them.
+function exportJson(data, range) {
+  return `${JSON.stringify({
+    site: window.location.host,
+    exportedAt: new Date().toISOString(),
+    timeZone: zoneName(),
+    utcOffset: offsetText(new Date()),
+    range: { fromDate: range.fromDay, toDate: range.toDay, from: data.from, to: data.to },
+    categories: data.categories,
+    count: data.entries.length,
+    truncated: data.truncated,
+    limit: data.limit,
+    entries: data.entries,
+  }, null, 2)}\n`;
+}
+
+// Checks the choices, fetches the entries and saves the file. When the range
+// held more than the limit, the dialog stays open and says where the file
+// stops; otherwise it closes.
+byId('exportForm').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const errorBox = byId('exportError');
+  const notice = byId('exportNotice');
+  errorBox.textContent = '';
+  notice.textContent = '';
+  const fromDay = byId('exportFrom').value;
+  const toDay = byId('exportTo').value;
+  const start = dayStart(fromDay);
+  const lastDay = dayStart(toDay);
+  if (!start || !lastDay || lastDay < start) {
+    errorBox.textContent = translate('admin.export-bad-range');
+    return;
+  }
+  const categories = exportCategoryBoxes().filter((box) => box.checked).map((box) => box.value);
+  if (categories.length === 0) {
+    errorBox.textContent = translate('admin.export-no-types');
+    return;
+  }
+  const end = new Date(lastDay.getFullYear(), lastDay.getMonth(), lastDay.getDate() + 1);
+  const format = exportFormat;
+  withBusy(byId('exportSubmit'), errorBox, async () => {
+    const parameters = new URLSearchParams({
+      export: '1',
+      from: start.toISOString(),
+      to: end.toISOString(),
+      categories: categories.join(','),
+      format,
+    });
+    let data;
+    try {
+      data = await api(`/api/admin/audit?${parameters}`);
+    } catch (error) {
+      if (guardSession(error)) {
+        return;
+      }
+      throw error;
+    }
+    const range = { fromDay, toDay };
+    const name = `onelink-audit-log-${fromDay}-to-${toDay}`;
+    if (format === 'json') {
+      saveFile(`${name}.json`, exportJson(data, range), 'application/json');
+    } else {
+      saveFile(`${name}.txt`, exportText(data, range), 'text/plain;charset=utf-8');
+    }
+    const count = data.entries.length;
+    if (data.truncated) {
+      const last = data.entries[count - 1];
+      notice.textContent = translate('admin.export-truncated', { limit: formatNumber(data.limit), time: stampText(last.createdAt) });
+      return;
+    }
+    closeModal('exportModal');
+    toast(translate('admin.export-done', { count, n: formatNumber(count) }));
+    if (byId('apanel-audit').hidden === false) {
+      loaders.audit(0);
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Staff passkeys
 // ---------------------------------------------------------------------------
 

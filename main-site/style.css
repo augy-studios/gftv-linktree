@@ -737,6 +737,12 @@ button.text-link { padding: 0; }
   font-size: 0.9375rem;
 }
 .check input { width: 20px; height: 20px; margin-top: 0.1rem; flex: none; accent-color: var(--brand-dark); }
+/* Two fields side by side (a date range), one above the other on a phone. */
+.field-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0 0.75rem; }
+/* Ticks in a compact list, two to a row where there is room. */
+.check-list { border: 0; padding: 0; margin: 0 0 0.5rem; min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 0 0.75rem; }
+.check-list legend { padding: 0; grid-column: 1 / -1; }
+.check-list .check { margin-bottom: 0.55rem; }
 
 /* The slug field: the fixed host and the editable name read as one control. */
 .slug-input {

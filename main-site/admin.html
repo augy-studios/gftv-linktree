@@ -351,6 +351,7 @@
                             <option value="report." data-i18n="admin.audit-report">Reports</option>
                         </select>
                     </label>
+                    <button class="btn" type="button" id="auditExport"><span data-icon="download"></span><span data-i18n="admin.export-open">Export</span></button>
                 </div>
                 <ul class="data-list" id="auditList"></ul>
                 <div class="pager" id="auditPager"></div>
@@ -502,6 +503,44 @@
             </label>
             <div class="callout danger" id="capError" role="alert"></div>
             <div class="actions"><button class="btn btn-primary" type="submit" id="capSubmit"><span data-i18n="common.save">Save</span></button></div>
+        </form>
+    </div>
+
+    <div class="modal-backdrop hidden" id="exportModal">
+        <form class="modal wide glass-card" role="dialog" aria-modal="true" aria-labelledby="exportTitle" id="exportForm" novalidate>
+            <div class="modal-head">
+                <h2 id="exportTitle" data-i18n="admin.export-title">Export the audit log</h2>
+                <button class="icon-btn small" type="button" data-close-modal="exportModal" aria-label="Close" data-i18n-attr="aria-label:common.close"><span data-icon="close"></span></button>
+            </div>
+            <p class="small muted" id="exportZone"></p>
+            <div class="field-pair u-mt-075">
+                <label class="field">
+                    <span data-i18n="admin.export-from">From</span>
+                    <input id="exportFrom" type="date" required>
+                </label>
+                <label class="field">
+                    <span data-i18n="admin.export-to">To</span>
+                    <input id="exportTo" type="date" required>
+                </label>
+            </div>
+            <p class="modal-section-label" id="exportFormatLabel" data-i18n="admin.export-format">Format</p>
+            <div class="segmented" role="group" id="exportFormat" aria-labelledby="exportFormatLabel">
+                <button type="button" data-format="txt" aria-pressed="true" data-i18n="admin.export-txt">Text (.txt)</button>
+                <button type="button" data-format="json" aria-pressed="false" data-i18n="admin.export-json">JSON (.json)</button>
+            </div>
+            <fieldset class="check-list">
+                <legend class="modal-section-label" data-i18n="admin.export-types">What to include</legend>
+                <label class="check"><input type="checkbox" name="exportCategory" value="mod." checked><span data-i18n="admin.audit-mod">Moderation</span></label>
+                <label class="check"><input type="checkbox" name="exportCategory" value="staff." checked><span data-i18n="admin.audit-staff">Staff sign in</span></label>
+                <label class="check"><input type="checkbox" name="exportCategory" value="login." checked><span data-i18n="admin.audit-login">Owner sign in</span></label>
+                <label class="check"><input type="checkbox" name="exportCategory" value="security." checked><span data-i18n="admin.audit-security">Owner security</span></label>
+                <label class="check"><input type="checkbox" name="exportCategory" value="recover." checked><span data-i18n="admin.audit-recover">Password resets</span></label>
+                <label class="check"><input type="checkbox" name="exportCategory" value="page." checked><span data-i18n="admin.audit-page">Pages created</span></label>
+                <label class="check"><input type="checkbox" name="exportCategory" value="report." checked><span data-i18n="admin.audit-report">Reports</span></label>
+            </fieldset>
+            <div class="callout warn" id="exportNotice" role="status"></div>
+            <div class="callout danger" id="exportError" role="alert"></div>
+            <div class="actions"><button class="btn btn-primary" type="submit" id="exportSubmit"><span data-icon="download"></span><span data-i18n="admin.export-download">Download</span></button></div>
         </form>
     </div>
 

@@ -27,7 +27,7 @@ access, each with a check at the end.
 
 In short, staff with `is_admin` or `is_editor` on their GFTV account sign in at
 `/admin`. Editors handle reports and remove or restore links. Admins can also
-take pages down, edit the blocked names and domains, and read the audit log.
+take pages down, edit the blocked names and domains, and read and export the audit log.
 Admin sessions live in this site's own table, so signing in or out here never
 affects a session on gftv.asia or any other GFTV site.
 

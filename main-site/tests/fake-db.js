@@ -210,16 +210,19 @@ export function createFakeDb() {
     ilike(c, p) { const re = likeToRegex(p, 'i'); this.filters.push((r) => re.test(String(r[c] ?? ''))); return this; }
     or(expr) {
       const clauses = expr.split(/,(?=\w+\.)/).map((part) => {
-        const m = part.match(/^(\w+)\.(ilike|eq)\.(?:"(.*)"|(.*))$/);
+        const m = part.match(/^(\w+)\.(ilike|like|eq)\.(?:"(.*)"|(.*))$/);
         if (!m) throw new Error(`fake or() cannot parse ${part}`);
         const value = m[3] ?? m[4];
-        const re = m[2] === 'ilike' ? likeToRegex(value, 'i') : null;
+        let re = null;
+        if (m[2] === 'ilike') re = likeToRegex(value, 'i');
+        if (m[2] === 'like') re = likeToRegex(value, '');
         return (r) => (re ? re.test(String(r[m[1]] ?? '')) : String(r[m[1]]) === value);
       });
       this.filters.push((r) => clauses.some((f) => f(r)));
       return this;
     }
-    order(c, { ascending = true } = {}) { this.sort = { c, ascending }; return this; }
+    // Each order() adds a key, as in PostgREST: the first decides, the next break ties.
+    order(c, { ascending = true } = {}) { this.sort = [...(this.sort ?? []), { c, ascending }]; return this; }
     range(from, to) { this.window = [from, to]; return this; }
     limit(n) { this.window = [0, n - 1]; return this; }
     maybeSingle() { this.single_ = 'maybe'; return this; }
@@ -252,8 +255,13 @@ export function createFakeDb() {
       if (this.op === 'select') {
         let rows = this.matches();
         if (this.sort) {
-          const { c, ascending } = this.sort;
-          rows = [...rows].sort((a, b) => (a[c] < b[c] ? -1 : a[c] > b[c] ? 1 : 0) * (ascending ? 1 : -1));
+          rows = [...rows].sort((a, b) => {
+            for (const { c, ascending } of this.sort) {
+              const step = (a[c] < b[c] ? -1 : a[c] > b[c] ? 1 : 0) * (ascending ? 1 : -1);
+              if (step !== 0) return step;
+            }
+            return 0;
+          });
         }
         const count = rows.length;
         if (this.window) rows = rows.slice(this.window[0], this.window[1] + 1);

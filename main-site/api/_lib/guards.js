@@ -33,6 +33,8 @@ export const LIMITS = Object.freeze({
   // Asking for a higher link limit, per page and per connection. Only one
   // can be open at a time anyway; this stops ask, withdraw, ask again.
   capRequest: [10, 86400],
+  // Exporting the audit log, per admin: each export reads up to 10,000 rows.
+  auditExport: [20, 3600],
 });
 
 // Count one hit for each subject and answer 429 if any is over. Returns true

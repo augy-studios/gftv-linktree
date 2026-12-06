@@ -433,6 +433,81 @@ test('moderation: remove a link, ban a page, roles, and the audit log', async ()
   assert.deepEqual(leaks(log.json), []);
 });
 
+test('admins export the audit log by date range and category, without hashes', async () => {
+  const owner = browser();
+  await makePage(owner);
+  const pageId = fake.table('gftvonelink_pages').find((r) => r.slug === 'augy').id;
+  const { secret: adminSecret, user: boss } = await makeStaff({ username: 'boss', role: 'admin' });
+  const { secret: editorSecret } = await makeStaff({ username: 'ed', role: 'editor' });
+  const admin = browser();
+  await staffSignIn(admin, 'boss', adminSecret);
+  const editor = browser();
+  await staffSignIn(editor, 'ed', editorSecret);
+
+  const HASH = 'a'.repeat(64);
+  const DEVICE = 'b'.repeat(64);
+  const log = fake.table('gftvonelink_audit_logs');
+  const entry = (action, created_at, extra = {}) => log.push({ id: crypto.randomUUID(), action, details: {}, actor_type: 'system', actor_id: null, page_id: null, ip_hash: HASH, visitor_hash: DEVICE, created_at, ...extra });
+  entry('mod.page_banned', '2026-03-31T23:59:59.000Z');
+  entry('login.failed', '2026-04-02T10:00:00.000Z', { actor_type: 'visitor', page_id: pageId, details: { step: 'password' } });
+  entry('mod.page_banned', '2026-04-01T00:00:00.000Z', { actor_type: 'staff', actor_id: boss.id, page_id: pageId });
+  entry('page.register', '2026-04-03T08:00:00.000Z', { page_id: crypto.randomUUID() });
+  entry('other.thing', '2026-04-04T08:00:00.000Z');
+  entry('mod.page_released', '2026-04-08T00:00:00.000Z');
+  const range = { export: '1', from: '2026-04-01T00:00:00.000Z', to: '2026-04-08T00:00:00.000Z' };
+
+  assert.equal((await editor.call(adminAudit, { query: { ...range, categories: 'mod.' } })).json.error, 'admin_only');
+  assert.equal((await admin.call(adminAudit, { query: { ...range, to: range.from, categories: 'mod.' } })).json.error, 'bad_range');
+  assert.equal((await admin.call(adminAudit, { query: { ...range, from: 'yesterday', categories: 'mod.' } })).json.error, 'bad_range');
+  assert.equal((await admin.call(adminAudit, { query: { ...range, categories: 'nope.' } })).json.error, 'no_categories');
+
+  // Two categories: only theirs, oldest first, from inclusive and to exclusive.
+  const some = await admin.call(adminAudit, { query: { ...range, categories: 'mod.,login.', format: 'json' } });
+  assert.equal(some.status, 200, some.body);
+  assert.deepEqual(some.json.entries.map((e) => e.action), ['mod.page_banned', 'login.failed']);
+  assert.deepEqual(some.json.categories, ['mod.', 'login.']);
+  assert.equal(some.json.truncated, false);
+  const [banned, failed] = some.json.entries;
+  assert.equal(banned.actorName, 'boss');
+  assert.equal(banned.pageSlug, 'augy');
+  assert.equal(failed.pageId, pageId);
+  assert.deepEqual(failed.details, { step: 'password' });
+  assert.deepEqual(leaks(some.json), []);
+  assert.equal(some.body.includes(HASH) || some.body.includes(DEVICE), false, 'no address or device hashes');
+  assert.equal('ipHash' in banned || 'visitorHash' in banned, false);
+
+  // Every category takes every entry, whatever its prefix. A deleted page has no slug.
+  const all = await admin.call(adminAudit, { query: { ...range, categories: 'mod.,staff.,login.,security.,recover.,page.,report.' } });
+  assert.deepEqual(all.json.entries.map((e) => e.action), ['mod.page_banned', 'login.failed', 'page.register', 'other.thing']);
+  assert.equal(all.json.entries[2].pageSlug, null);
+
+  // Each export is logged.
+  const exported = log.filter((r) => r.action === 'staff.audit_exported');
+  assert.equal(exported.length, 2);
+  assert.equal(exported[0].actor_id, boss.id);
+  assert.deepEqual(exported[0].details, { from: range.from, to: range.to, categories: ['mod.', 'login.'], format: 'json', entries: 2, truncated: false });
+  assert.equal(exported[1].details.format, 'txt');
+});
+
+test('an audit log export stops at 10,000 entries and says so', async () => {
+  const { secret } = await makeStaff({ username: 'boss', role: 'admin' });
+  const admin = browser();
+  await staffSignIn(admin, 'boss', secret);
+  const log = fake.table('gftvonelink_audit_logs');
+  const start = Date.parse('2026-05-01T00:00:00.000Z');
+  for (let index = 0; index < 10_005; index += 1) {
+    log.push({ id: crypto.randomUUID(), action: 'mod.slug_blocked', details: { index }, actor_type: 'system', actor_id: null, page_id: null, created_at: new Date(start + index * 1000).toISOString() });
+  }
+  const result = await admin.call(adminAudit, { query: { export: '1', from: '2026-05-01T00:00:00.000Z', to: '2026-05-02T00:00:00.000Z', categories: 'mod.' } });
+  assert.equal(result.status, 200, result.body);
+  assert.equal(result.json.truncated, true);
+  assert.equal(result.json.limit, 10_000);
+  assert.equal(result.json.entries.length, 10_000);
+  assert.deepEqual(result.json.entries.slice(0, 3).map((e) => e.details.index), [0, 1, 2]);
+  assert.equal(result.json.entries.at(-1).details.index, 9999);
+  assert.equal(new Set(result.json.entries.map((e) => e.id)).size, 10_000, 'no entry twice across batches');
+});
+
 test('blocked domains refuse new links and hide old ones', async () => {
   const owner = browser();
   await makePage(owner);

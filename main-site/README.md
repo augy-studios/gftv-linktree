@@ -99,7 +99,7 @@ the browser shows `error.<code>` from the locale file.
 | `GET/POST /api/email/address` | owner | Add, change, confirm (code or link) or remove the page's email address. Needs `RESEND_API_KEY` and `EMAIL_FROM`; asks for the password again. |
 | `POST /api/email/reset` | anyone | Forgotten password by email: a code or link sent to a confirmed address, then the authenticator, a passkey or a backup code. Turnstile applies as on `/api/auth/recover`. |
 | `POST /api/telegram/webhook` | Telegram | Bot updates, checked against `TELEGRAM_WEBHOOK_SECRET`. Replies with the help message (rich) and one-line confirmations (plain). |
-| `/api/admin/*` | staff | `auth`, `passkeys`, `overview`, `pages`, `links`, `reports`, `blocklist` (admin), `link-caps` (any staff answer requests for more links; the default and per-page limits are admin only), `furcons` (admin: when GFTV FURST was last read, and refetch now), `audit` (admin). |
+| `/api/admin/*` | staff | `auth`, `passkeys`, `overview`, `pages`, `links`, `reports`, `blocklist` (admin), `link-caps` (any staff answer requests for more links; the default and per-page limits are admin only), `furcons` (admin: when GFTV FURST was last read, and refetch now), `audit` (admin: the log page by page, and exports by date range and category, up to 10,000 entries a file, never with the address or device hashes). |
 | `GET /api/cron/cleanup` | Vercel Cron | Sweeps expired rows, including expired email codes. |
 | `GET /api/cron/furcons` | Vercel Cron | Reads GFTV FURST once a day, at 02:00 Singapore time. |
 
