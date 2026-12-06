@@ -17,7 +17,8 @@ const stamp = () => {
 };
 
 const DEFAULTS = {
-  gftvonelink_pages: () => ({ display_name: '', bio: '', avatar_path: null, totp_secret: null, telegram_chat_id: null, telegram_username: null, status: 'pending', ban_reason: null, banned_at: null, banned_by: null, password_changed_at: now(), activated_at: null, updated_at: now(), redirect_url: null, last_sign_in_at: now(), dormancy_warned_at: null, needs_review: false, reviewed_at: null, reviewed_by: null, quarantined_at: null, quarantine_reason: null, links_cap: null, team_verified_at: null, team_verified_by: null, team_role: null }),
+  gftvonelink_pages: () => ({ display_name: '', bio: '', avatar_path: null, totp_secret: null, telegram_chat_id: null, telegram_username: null, status: 'pending', ban_reason: null, banned_at: null, banned_by: null, password_changed_at: now(), activated_at: null, updated_at: now(), redirect_url: null, last_sign_in_at: now(), dormancy_warned_at: null, needs_review: false, reviewed_at: null, reviewed_by: null, quarantined_at: null, quarantine_reason: null, links_cap: null, team_verified_at: null, team_verified_by: null, team_role: null, attending_furcons: [], show_attended: true }),
+  gftvonelink_furcons: () => ({ region: '', country: null, status: '', start_date: null, end_date: null, date_text: null, online: null, coverage: null, info: null, seen_at: now(), gone_at: null, updated_at: now() }),
   gftvonelink_links: () => ({ order_index: 0, icon: 'link', click_count: 0, is_active: true, removed_at: null, removed_by: null, removed_reason: null, updated_at: now() }),
   gftvonelink_passkeys: () => ({ counter: 0, transports: null, label: null, last_used_at: null }),
   gftvonelink_staff_passkeys: () => ({ counter: 0, transports: null, label: null, last_used_at: null }),
@@ -111,6 +112,13 @@ export function createFakeDb() {
   const table = (name) => (tables[name] ??= []);
   // Tables a test pretends a migration has not created yet.
   const missing = new Set();
+  // Columns a test pretends a migration has not added yet, by table.
+  const missingColumns = {};
+  function absentColumn(name, columns) {
+    const gone = missingColumns[name];
+    if (!gone) return null;
+    return columns.find((column) => gone.has(column)) ?? null;
+  }
 
   function project(name, row, select) {
     if (!select || select.trim() === '*') return { ...row };
@@ -235,6 +243,12 @@ export function createFakeDb() {
     run() {
       const name = this.name;
       if (missing.has(name)) return { data: null, error: { code: 'PGRST205', message: `Could not find the table 'public.${name}'` } };
+      const asked = String(this.columns).split(',').map((column) => column.trim());
+      const unknownRead = this.op === 'select' ? absentColumn(name, asked) : null;
+      if (unknownRead) return { data: null, error: { code: '42703', message: `column ${name}.${unknownRead} does not exist` } };
+      const written = [this.fields, ...[this.values].flat()].filter(Boolean).flatMap((row) => Object.keys(row));
+      const unknownWrite = this.op === 'select' ? null : absentColumn(name, written);
+      if (unknownWrite) return { data: null, error: { code: 'PGRST204', message: `Could not find the '${unknownWrite}' column of '${name}'` } };
       if (this.op === 'select') {
         let rows = this.matches();
         if (this.sort) {
@@ -402,6 +416,7 @@ export function createFakeDb() {
     objects,
     storage,
     missing: (name) => missing.add(name),
+    missingColumns: (name, columns) => { missingColumns[name] = new Set(columns); },
     from: (name) => new Query(name),
     rpc: async (name, args) => {
       if (!rpcs[name]) return { data: null, error: { message: `no rpc ${name}` } };

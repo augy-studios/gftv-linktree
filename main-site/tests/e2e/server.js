@@ -19,7 +19,7 @@ import { randomToken, sha256 } from '../../api/_lib/crypto.js';
 import { OWNER_COOKIE } from '../../api/_lib/session.js';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
-const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.woff2': 'font/woff2', '.html': 'text/html', '.ico': 'image/x-icon', '.wasm': 'application/wasm', '.onnx': 'application/octet-stream' };
+const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.html': 'text/html', '.ico': 'image/x-icon', '.wasm': 'application/wasm', '.onnx': 'application/octet-stream' };
 
 const routes = {};
 async function handler(name) {

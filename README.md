@@ -10,6 +10,7 @@ GFTV staff moderate pages from a dashboard at `/admin`.
 | --- | --- |
 | `main-site/` | The Vercel project: static pages, browser scripts, and the serverless API. See [main-site/README.md](main-site/README.md). |
 | `migrations/` | SQL to run by hand in the Supabase SQL editor, in number order. A file is never edited after it has been run; changes go in the next number. |
+| `tools/make-flags.mjs` | Copies the square country flags (flag-icons 7.5.0, MIT) for the furcon pills into `main-site/assets/flags/`, with their licence. Run `npm ci && npm run flags` in `tools/`. |
 | `tools/make-icons.py` | Rebuilds the `OLG-*.png` app icons and `favicon.ico`. |
 | `tools/make-icon-data.mjs` | Rebuilds `main-site/js/icon-data.js`, the link icons, from pinned Simple Icons (CC0) and Feather (MIT). Run `npm ci && npm run icons` in `tools/`. |
 | `tools/make-icon-sets.mjs` | Rebuilds `main-site/js/icon-sets/` (the full Lucide and Lucide Lab (ISC), Tabler outline, IconOven Stroke and UIX Regular Rounded (MIT) libraries, the animals, and their search words; IconOven and UIX in parts), `main-site/api/_lib/icon-set-names.js`, and the icon credits on `main-site/privacy.html`, from pinned packages. `tools/library-icons.mjs` turns Lucide Lab, IconOven and UIX into the site's drawings. `npm run icons` runs both scripts. |

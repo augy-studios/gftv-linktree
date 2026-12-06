@@ -50,6 +50,12 @@ In the Supabase project that already holds the `gftvhello_` tables, open
   find it there). Safe to run before deploying: nothing uses it until email is
   switched on. Run it **before** setting `RESEND_API_KEY` and `EMAIL_FROM`
   (section 5)
+- `019_furcons.sql`: the furcon list read from GFTV FURST, and each page's
+  picked cons and whether ended ones show. Safe to deploy before running it:
+  until it is run, pages show no cons, the editor's picker says furcons are
+  not switched on yet, and the Furcons tab in `/admin` names this file. The
+  list fills at the next daily run (02:00 Singapore time), or straight away
+  when an admin presses **Refetch now** in the Furcons tab of `/admin`
 
 **Check:** in **Table Editor** you see the `gftvonelink_` tables, each marked
 **RLS enabled**.

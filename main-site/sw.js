@@ -9,6 +9,11 @@
 // PRECACHE. The browser compares this file byte for byte; if nothing here
 // changes, nobody is told.
 //
+// three.js (js/vendor/three.module.min.js, for the home page's 3D hero) and
+// the con flags (/assets/flags/) are not precached: only some visitors need
+// them, so they are cached the first time they are fetched, like any other
+// file on this origin.
+//
 // What is never cached: /api/ (answers are per person and change), and other
 // origins (Google Analytics). Public pages at /<slug> are network first, so a
 // visitor always sees the owner's latest links when online.
@@ -19,7 +24,7 @@
 // visitor's saved pages. A page that has been taken down or deleted is
 // dropped from the saved copies the next time it is fetched.
 
-const VERSION = '2026-12-06.2';
+const VERSION = '2026-12-06.5';
 const PREFIX = 'gftv-onelink-';
 const CACHE = PREFIX + VERSION;
 const SAVED_PAGES = 'onelink-saved-pages-v1';
@@ -108,6 +113,9 @@ const PRECACHE = [
   '/js/email-ui.js',
   '/js/email-account.js',
   '/js/email-sign-in.js',
+  '/js/furcons.js',
+  '/js/furcon-picker.js',
+  '/js/home-scene.js',
   '/js/pages/home.js',
   '/js/pages/register.js',
   '/js/pages/login.js',

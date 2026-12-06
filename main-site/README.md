@@ -87,7 +87,7 @@ the browser shows `error.<code>` from the locale file.
 | `POST /api/auth/verify` | login challenge | Authenticator, passkey, backup code, Telegram code or emailed code. Signs in. |
 | `POST /api/auth/recover` | anyone | Forgotten password: a Turnstile token to start, then a Telegram code and the authenticator or a backup code. |
 | `GET/POST /api/auth/session` | anyone | Am I signed in; sign out. |
-| `GET/PATCH /api/me/page` | owner | The editor view; name and bio. |
+| `GET/PATCH /api/me/page` | owner | The editor view; name, bio, redirect, the furcons picked (`attending`) and whether ended ones show (`showAttended`). |
 | `POST/PATCH/DELETE /api/me/links` | owner | Add, edit, show/hide, reorder, delete links. Adding is refused once the page is at its link limit. |
 | `GET/POST/DELETE /api/me/link-cap` | owner | The link limit; ask for a higher one, or withdraw the request. |
 | `POST /api/me/security` | owner | Second factors, backup codes, Telegram, password, sign out elsewhere, rename, delete page. Asks for the password again. |
@@ -95,11 +95,13 @@ the browser shows `error.<code>` from the locale file.
 | `POST /api/public/click` | anyone | Count a click. |
 | `POST /api/public/report` | anyone | Report a page or link, with a Turnstile token. |
 | `GET /api/public/turnstile` | anyone | The Turnstile site key, or null when the check is off. |
+| `GET /api/public/furcons` | anyone | Every con from GFTV FURST, for the editor's picker; `?view=week` gives the cons on now and in the next seven days, for the home page. |
 | `GET/POST /api/email/address` | owner | Add, change, confirm (code or link) or remove the page's email address. Needs `RESEND_API_KEY` and `EMAIL_FROM`; asks for the password again. |
 | `POST /api/email/reset` | anyone | Forgotten password by email: a code or link sent to a confirmed address, then the authenticator, a passkey or a backup code. Turnstile applies as on `/api/auth/recover`. |
 | `POST /api/telegram/webhook` | Telegram | Bot updates, checked against `TELEGRAM_WEBHOOK_SECRET`. Replies with the help message (rich) and one-line confirmations (plain). |
-| `/api/admin/*` | staff | `auth`, `passkeys`, `overview`, `pages`, `links`, `reports`, `blocklist` (admin), `link-caps` (any staff answer requests for more links; the default and per-page limits are admin only), `audit` (admin). |
+| `/api/admin/*` | staff | `auth`, `passkeys`, `overview`, `pages`, `links`, `reports`, `blocklist` (admin), `link-caps` (any staff answer requests for more links; the default and per-page limits are admin only), `furcons` (admin: when GFTV FURST was last read, and refetch now), `audit` (admin). |
 | `GET /api/cron/cleanup` | Vercel Cron | Sweeps expired rows, including expired email codes. |
+| `GET /api/cron/furcons` | Vercel Cron | Reads GFTV FURST once a day, at 02:00 Singapore time. |
 
 ### Security model
 
@@ -272,6 +274,40 @@ ternaries, braces always, names of at least two letters, and no `?.`, `??`, or
 `&&` / `||` used as a value. The rules are in `eslint.config.js`, with the files
 it leaves alone (the shared GFTV copies, `assets/i18n/`, the vendored
 libraries, the generated `js/icon-data.js` and the tests). Run `npm ci` first.
+
+### Furcons
+
+A page can show the furry conventions its owner is going to ("I'll be
+attending:") and, unless the owner turns it off, the ones they've been to
+("I've attended:"), as pills under the name (and under the GFTV team label),
+each with its country's flag. A con moves from the first row to the second
+the day after it ends, by the visitor's date. Tapping a pill opens a sheet
+with its dates, status, online version, GFTV's coverage and its website.
+
+The cons come from GFTV FURST, GFTV's convention status tracker (a Google
+Sheet; `FURST_SHEET_ID` points at another copy). `api/_lib/furcons.js` reads
+every year tab from 2020 on, finding new year tabs by itself, plus the Hello!
+tab's "Upcoming Cons (7 Days)" and "Ongoing Event(s) Now" lists, and saves
+them in `gftvonelink_furcons` (migration 019). It runs from Vercel Cron once a
+day and when an admin presses **Refetch now** in the Furcons tab of `/admin`
+(at most once every 30 seconds). A con the sheet no longer lists is marked
+gone, never deleted, so a page that picked it keeps it. A tab that fails to
+read keeps its earlier rows, and the tab shows the error. Until migration
+019 is run, pages load without cons, picking answers `furcons_unavailable`,
+and the daily run records that the migration is missing.
+
+Owners pick cons in the Profile tab of `/edit`: a list grouped by month with
+Upcoming, Been there and Picked tabs, a search (accents ignored) and a region
+filter. Picks save as they are made. Picking a cancelled, deferred or closed
+con asks first. Up to 60 cons per page. Flags are flag-icons 7.5.0 (MIT), in
+`assets/flags/` (`tools/make-flags.mjs`); Taiwan has its own flag.
+
+The home page lists this week's cons from the Hello! tab, and its hero is a
+3D phone among floating shapes in GFTV's colours (`js/home-scene.js`, three.js
+r169 vendored in `js/vendor/`, MIT). three.js loads only after the page has,
+and not at all with reduced motion, without WebGL, or when the browser asks
+to save data (Save-Data or a 2G connection); the flat phone made of markup
+stands in until the first frame, and in those cases.
 
 ### Offline
 

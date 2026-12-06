@@ -1,9 +1,12 @@
-// Home: the claim field, which checks the name as it is typed and hands it
-// to the sign-up page, and the page's moving parts: the card stack that
-// cycles, the insight tiles, which show the site's real totals
-// (/api/public/insights) and count up when they scroll into view, and the
-// community quotes, which staff enter and which stay hidden while there are
-// none. Everything that moves stands still for prefers-reduced-motion.
+// Home: the two claim fields, which check the name as it is typed and hand
+// it to the sign-up page, and the page's moving parts: the 3D phone in the
+// hero (js/home-scene.js, loaded once the page is up and only where it can
+// run), the furcons happening this week (/api/public/furcons?view=week, from
+// GFTV FURST's Hello! tab), the card stack that cycles, the insight tiles,
+// which show the site's real totals (/api/public/insights) and count up when
+// they scroll into view, and the community quotes, which staff enter and
+// which stay hidden while there are none. Everything that moves stands still
+// for prefers-reduced-motion.
 
 import '../app.js';
 import { t as translate, onChange, getLocale } from '../../assets/i18n/i18n.js';
@@ -11,23 +14,222 @@ import { api } from '../api.js';
 import { createElement } from '../ui.js';
 import { icon } from '../icons.js';
 import { wireSlugCheck, normaliseSlugInput } from '../slug-check.js';
+import { conDates, flagNode, openConSheet, statusKey, statusLabel, todayLocal } from '../furcons.js';
 
 const byId = (id) => document.getElementById(id);
-const form = byId('claimForm');
-const input = byId('claimSlug');
-wireSlugCheck(input, byId('claimStatus'));
 
-form.addEventListener('submit', (event) => {
-  event.preventDefault();
-  const slug = normaliseSlugInput(input.value);
-  if (slug) {
-    window.location.href = `/register?slug=${encodeURIComponent(slug)}`;
-  } else {
-    window.location.href = '/register';
+// Both claim fields, the hero's and the closing one, work the same way.
+function wireClaim(formId, inputId, statusId) {
+  const form = byId(formId);
+  const input = byId(inputId);
+  if (!form || !input) {
+    return;
+  }
+  wireSlugCheck(input, byId(statusId));
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const slug = normaliseSlugInput(input.value);
+    if (slug) {
+      window.location.href = `/register?slug=${encodeURIComponent(slug)}`;
+    } else {
+      window.location.href = '/register';
+    }
+  });
+}
+wireClaim('claimForm', 'claimSlug', 'claimStatus');
+wireClaim('claimFormEnd', 'claimSlugEnd', 'claimStatusEnd');
+
+const still = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+// --- the 3D hero --------------------------------------------------------------
+//
+// three.js is big (about 690 KB), so it is fetched after the page has
+// loaded, and not at all for reduced motion, where WebGL cannot run, or for
+// a browser saving data (Save-Data, or a 2G connection). Until then, and in those
+// cases, the flat phone made of markup stands in.
+
+function webglWorks() {
+  try {
+    const canvas = document.createElement('canvas');
+    if (canvas.getContext('webgl2')) {
+      return true;
+    }
+    return Boolean(canvas.getContext('webgl'));
+  } catch {
+    return false;
+  }
+}
+
+function savingData() {
+  const connection = navigator.connection;
+  if (!connection) {
+    return false;
+  }
+  if (connection.saveData === true) {
+    return true;
+  }
+  return /2g/.test(String(connection.effectiveType));
+}
+
+function startScene() {
+  if (still.matches || savingData() || !webglWorks()) {
+    return;
+  }
+  import('../home-scene.js')
+    .then((scene) => scene.start(byId('heroScene'), byId('heroArt')))
+    .catch(() => {});
+}
+if (document.readyState === 'complete') {
+  startScene();
+} else {
+  window.addEventListener('load', startScene, { once: true });
+}
+
+// --- furcons this week --------------------------------------------------------
+//
+// The cons on now and those starting in the next seven days, as the site last
+// read GFTV FURST. Each card opens the same sheet as a pill on a profile.
+
+let week = null;
+
+// A Hello! entry as the shape the con sheet takes.
+function weekCon(entry) {
+  let year = new Date().getFullYear();
+  let day = entry.start;
+  if (!day) {
+    day = entry.date;
+  }
+  if (day) {
+    year = Number(day.slice(0, 4));
+  }
+  return {
+    id: entry.id, year, name: entry.name, region: entry.region, country: entry.country, status: entry.status,
+    start: entry.start, end: entry.end, dateText: entry.when, online: entry.online, coverage: entry.coverage, info: entry.info,
+  };
+}
+
+// How soon: on now, today, tomorrow or in so many days.
+function soonLabel(con, ongoing) {
+  const today = todayLocal();
+  let start = con.start;
+  if (!start) {
+    if (ongoing) {
+      return translate('home.cons-now');
+    }
+    return '';
+  }
+  let end = con.end;
+  if (!end) {
+    end = start;
+  }
+  if (ongoing || (start <= today && today <= end)) {
+    return translate('home.cons-now');
+  }
+  const days = Math.round((Date.parse(`${start}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86400000);
+  if (days <= 0) {
+    return translate('home.cons-now');
+  }
+  if (days === 1) {
+    return translate('home.cons-tomorrow');
+  }
+  return translate('home.cons-in', { count: days });
+}
+
+function weekCard(entry, ongoing) {
+  const con = weekCon(entry);
+  let when = con.dateText;
+  if (con.start) {
+    when = conDates(con);
+  }
+  let region = con.region;
+  if (!region) {
+    region = translate('cons.region-unknown');
+  }
+  const soon = soonLabel(con, ongoing);
+  let soonClass = 'week-soon';
+  if (soon === translate('home.cons-now')) {
+    soonClass = 'week-soon now';
+  }
+  const status = statusKey(con.status);
+  let statusChip = null;
+  if (con.status && status !== 'incoming' && status !== 'ongoing' && status !== 'to-hold') {
+    statusChip = createElement('span', { class: `con-chip status-${status}`, text: statusLabel(con.status) });
+  }
+  const button = createElement('button', { class: 'week-card-btn', type: 'button' }, [
+    createElement('span', { class: 'week-top' }, [
+      flagNode(con.country, 'con-flag big'),
+      createElement('span', { class: soonClass, text: soon }),
+    ]),
+    createElement('span', { class: 'week-name', text: con.name }),
+    createElement('span', { class: 'week-meta' }, [
+      createElement('span', { text: when }),
+      createElement('span', { class: 'week-dot', 'aria-hidden': 'true', text: '·' }),
+      createElement('span', { text: region }),
+    ]),
+    statusChip,
+  ]);
+  button.addEventListener('click', () => openConSheet(con));
+  return createElement('li', { class: 'week-card' }, [button]);
+}
+
+function renderWeek() {
+  const list = byId('weekCards');
+  const empty = byId('weekEmpty');
+  const updated = byId('weekUpdated');
+  list.removeAttribute('aria-busy');
+  if (!week) {
+    list.replaceChildren();
+    empty.textContent = translate('home.cons-failed');
+    empty.hidden = false;
+    updated.textContent = '';
+    return;
+  }
+  // A con the Hello! tab lists both as on now and as starting soon shows once.
+  const seen = new Set();
+  const cards = [];
+  for (const [entries, ongoing] of [[week.ongoing, true], [week.upcoming, false]]) {
+    for (const entry of entries) {
+      let key = entry.id;
+      if (!key) {
+        key = entry.name;
+      }
+      if (!seen.has(key)) {
+        seen.add(key);
+        cards.push(weekCard(entry, ongoing));
+      }
+    }
+  }
+  list.replaceChildren(...cards);
+  empty.hidden = cards.length > 0;
+  empty.textContent = translate('home.cons-none');
+  updated.textContent = '';
+  if (week.fetchedAt) {
+    const format = new Intl.DateTimeFormat(getLocale(), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+    updated.textContent = translate('home.cons-updated', { when: format.format(new Date(week.fetchedAt)) });
+  }
+}
+
+api('/api/public/furcons?view=week')
+  .then((data) => {
+    week = { fetchedAt: data.fetchedAt, ongoing: [], upcoming: [] };
+    if (Array.isArray(data.ongoing)) {
+      week.ongoing = data.ongoing;
+    }
+    if (Array.isArray(data.upcoming)) {
+      week.upcoming = data.upcoming;
+    }
+    renderWeek();
+  })
+  .catch(() => {
+    week = null;
+    renderWeek();
+  });
+onChange(() => {
+  if (!byId('weekCards').hasAttribute('aria-busy')) {
+    renderWeek();
   }
 });
 
-const still = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 // --- the card stack -----------------------------------------------------------
 

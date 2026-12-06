@@ -1,9 +1,14 @@
 // GET   /api/me/page   the signed-in owner's page, links and security summary
-// PATCH /api/me/page   { displayName?, bio?, redirectUrl? }
+// PATCH /api/me/page   { displayName?, bio?, redirectUrl?, attending?, showAttended? }
 //
 // redirectUrl turns the page into a redirect: visitors are sent on to that one
 // address instead of seeing the links, which are kept for when it is turned
 // off again with redirectUrl: "".
+//
+// attending is the whole list of cons the owner picked (ids from
+// /api/public/furcons, up to MAX_ATTENDING); ids that are not a saved con are
+// dropped. showAttended says whether the page also shows the ones that are
+// over (migration 019).
 
 import { route, guard, readJson, ok, fail } from '../_lib/http.js';
 import { database, TABLES } from '../_lib/supabase.js';
@@ -11,6 +16,17 @@ import { cleanText, LIMITS } from '../_lib/validate.js';
 import { limited, checkLinkUrl, noteRefusedLink, refusedForAttempts, addressRefusedInText, refusedForBan } from '../_lib/guards.js';
 import { requireOwner } from '../_lib/session.js';
 import { loadOwnerView } from '../_lib/owner-view.js';
+import { furconsById, MAX_ATTENDING } from '../_lib/furcons.js';
+import { missingSchema } from '../_lib/link-cap.js';
+
+const FURCON_ID = /^[0-9]{4}-[a-z0-9]{10}(-[a-z0-9]{1,8})?$/;
+
+function isFurconId(value) {
+  if (typeof value !== 'string') {
+    return false;
+  }
+  return FURCON_ID.test(value);
+}
 
 // Signs the owner in. A PATCH then applies the write rate limit and the ban
 // check, checks each field it carries and saves them. Both methods answer
@@ -65,8 +81,35 @@ export default route('me/page', async (request, response) => {
         fields.redirect_url = urlCheck.url;
       }
     }
+    if (body.attending !== undefined) {
+      if (!Array.isArray(body.attending) || !body.attending.every(isFurconId)) {
+        return fail(response, 400, 'attending_invalid');
+      }
+      const wanted = [...new Set(body.attending)];
+      if (wanted.length > MAX_ATTENDING) {
+        return fail(response, 400, 'attending_too_many', { max: MAX_ATTENDING });
+      }
+      let found;
+      try {
+        found = await furconsById(wanted);
+      } catch (cause) {
+        if (missingSchema(cause)) {
+          return fail(response, 503, 'furcons_unavailable');
+        }
+        throw cause;
+      }
+      const known = new Set(found.map((con) => con.id));
+      fields.attending_furcons = wanted.filter((id) => known.has(id));
+    }
+    if (body.showAttended !== undefined) {
+      fields.show_attended = body.showAttended === true;
+    }
     if (Object.keys(fields).length > 0) {
       const { error } = await database().from(TABLES.pages).update(fields).eq('id', owner.page.id);
+      // Only the furcon fields can be missing: migration 019 not run yet.
+      if (missingSchema(error)) {
+        return fail(response, 503, 'furcons_unavailable');
+      }
       if (error) {
         throw error;
       }

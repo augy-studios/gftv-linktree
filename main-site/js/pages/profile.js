@@ -17,6 +17,7 @@ import { iconNode, hydrateIcons } from '../icons.js';
 import { qrSvg, downloadQr } from '../qr.js';
 import { fillAvatar } from '../avatar.js';
 import { humanCheck } from '../turnstile.js';
+import { attendingRows } from '../furcons.js';
 
 const byId = (id) => document.getElementById(id);
 const root = byId('profile');
@@ -171,6 +172,7 @@ function render() {
     createElement('h1', { text: page.displayName }),
     createElement('p', { class: 'handle', text: `links.gftv.asia/${page.slug}` }),
     teamNote(page.team),
+    attendingRows(page),
     bio,
     linksOrEmpty,
     createElement('div', { class: 'profile-actions' }, [share, report]),

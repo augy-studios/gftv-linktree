@@ -751,13 +751,20 @@ try {
 
   // Home: the claim field checks a name as it is typed and hands it on to
   // sign-up; the insight tiles show the site's totals; one question open at
-  // a time. Reduced motion, so the numbers do not count up.
+  // a time; this week's furcons say so when there are none; the closing claim
+  // field works like the first. Reduced motion, so the numbers do not count
+  // up and the 3D hero is not loaded.
   const home = await openLocal(b, '/', null, { reducedMotion: 'reduce' });
   await pageReady(home);
   await home.fill('#claimSlug', 'rando');
   await waitForText(home, '#claimStatus', 'That name is taken. Try another.');
   await home.fill('#claimSlug', 'Newcomer');
   await waitForText(home, '#claimStatus', 'links.gftv.asia/newcomer is free');
+  await waitForText(home, '#weekEmpty', 'No furcons start in the next seven days. Check back soon!');
+  assert.equal(await home.locator('#weekCards li').count(), 0, 'no cards, and no skeletons left');
+  assert.equal(await home.getAttribute('#heroArt', 'class'), 'hero-art', 'no 3D scene with reduced motion');
+  await home.fill('#claimSlugEnd', 'rando');
+  await waitForText(home, '#claimStatusEnd', 'That name is taken. Try another.');
   assert.equal(await home.inputValue('#claimSlug'), 'newcomer', 'the name is put in lower case');
   await home.locator('#insightTiles').scrollIntoViewIfNeeded();
   await home.waitForSelector('#insightTiles.in-view');
@@ -779,7 +786,7 @@ try {
   await home.screenshot({ path: shot('home'), fullPage: true });
   await home.click('#claimForm button[type="submit"]');
   await home.waitForURL(`${BASE}/register?slug=newcomer`);
-  passed('home: the claim field says whether a name is taken or free as it is typed, and hands it to sign-up; the insight tiles show the site totals; one question opens at a time');
+  passed('home: the claim field says whether a name is taken or free as it is typed, and hands it to sign-up; the insight tiles show the site totals; one question opens at a time; no furcons this week says so; the closing claim field checks names too');
 
   // Sign-up, carrying on from the home page: the password rules, then an
   // authenticator code worked out here from the secret the page shows, then
@@ -1394,14 +1401,21 @@ try {
   await pageReady(adminDesk);
   await adminDesk.waitForSelector('#dashboard:not([hidden])');
   assert.equal(await adminDesk.textContent('#staffWho'), 'Signed in as BOSS, admin');
-  assert.deepEqual(await visibleTabs(adminDesk), ['overview', 'reports', 'pages', 'team', 'links', 'blocks', 'testimonials', 'caps', 'audit', 'account']);
+  assert.deepEqual(await visibleTabs(adminDesk), ['overview', 'reports', 'pages', 'team', 'links', 'blocks', 'testimonials', 'caps', 'furcons', 'audit', 'account']);
   await adminDesk.click('#atab-pages');
   await adminDesk.press('#atab-pages', 'ArrowRight');
   assert.equal(await adminDesk.getAttribute('#atab-team', 'aria-selected'), 'true', 'the arrow keys reach Team');
   await openAdminTab(adminDesk, 'overview');
   const settledCounts = { ...waitingCounts, 'Open reports': '0', 'Awaiting approval': '0', 'Quarantined': '0', 'Testimonials to approve': '0', 'Requests for more links': '0' };
   assert.deepEqual(await overviewCounts(adminDesk), settledCounts);
-  passed('dashboard as an admin: all ten tabs, and the arrow keys reach Team; the overview shows nothing left waiting after the editor\'s work');
+  passed('dashboard as an admin: all eleven tabs, and the arrow keys reach Team; the overview shows nothing left waiting after the editor\'s work');
+
+  // Furcons: never fetched yet in the test database, with the refetch button.
+  await openAdminTab(adminDesk, 'furcons');
+  await adminDesk.waitForSelector('#furconsStats:not([aria-busy]) .stat');
+  assert.match(await adminDesk.textContent('#furconsStats'), /Never\s*Last fetched/);
+  assert.equal(await adminDesk.isVisible('#furconsRefetch'), true);
+  passed('dashboard furcons (admin): GFTV FURST not fetched yet, with Refetch now');
 
   // Reports: resolved and dismissed ones, with Delete for admins; one deleted
   // after a confirmation.

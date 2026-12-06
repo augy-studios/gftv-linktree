@@ -16,12 +16,22 @@
         },
         "api/admin/blocklist.js": {
             "maxDuration": 300
+        },
+        "api/cron/furcons.js": {
+            "maxDuration": 120
+        },
+        "api/admin/furcons.js": {
+            "maxDuration": 120
         }
     },
     "crons": [
         {
             "path": "/api/cron/cleanup",
             "schedule": "0 19 * * *"
+        },
+        {
+            "path": "/api/cron/furcons",
+            "schedule": "0 18 * * *"
         }
     ],
     "rewrites": [

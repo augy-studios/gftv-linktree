@@ -52,10 +52,13 @@
 
     <main class="home">
         <section class="band band-hero" aria-labelledby="heroTitle">
+            <div class="hero-shapes" aria-hidden="true">
+                <span class="hs hs-1"></span><span class="hs hs-2"></span><span class="hs hs-3"></span><span class="hs hs-4"></span><span class="hs hs-5"></span>
+            </div>
             <div class="band-inner hero-grid">
                 <div class="hero-copy">
                     <span class="eyebrow-pill"><span data-icon="zap"></span><span data-i18n="home.eyebrow">links.gftv.asia</span></span>
-                    <h1 id="heroTitle"><span data-i18n="home.title-a">One link for </span><span class="hero-tail"><span class="highlight" data-i18n="home.title-b">everything</span><span data-i18n="home.title-c"> you share</span></span></h1>
+                    <h1 id="heroTitle" class="poster"><span data-i18n="home.title-a">One link for </span><span class="hero-tail"><span class="highlight" data-i18n="home.title-b">everything</span><span data-i18n="home.title-c"> you share</span></span></h1>
                     <p class="lede" data-i18n="home.lede">Put your socials, shop, music and more on one page, then share it with a single link or a QR code.</p>
 
                     <form class="claim" id="claimForm" novalidate>
@@ -70,26 +73,51 @@
                     <p class="home-signin"><span data-i18n="home.have-page">Already have a page?</span> <a class="text-link" href="/login" data-i18n="home.sign-in">Sign in</a></p>
                 </div>
 
-                <div class="hero-art" aria-hidden="true">
-                    <span class="orbit orbit-1" data-icon="instagram"></span>
-                    <span class="orbit orbit-2" data-icon="telegram"></span>
-                    <span class="orbit orbit-3" data-icon="youtube"></span>
-                    <span class="orbit orbit-4" data-icon="furaffinity"></span>
-                    <span class="orbit orbit-5" data-icon="kofi"></span>
-                    <div class="phone">
-                        <div class="phone-screen">
-                            <div class="demo-avatar"><span data-icon="smile"></span></div>
-                            <p class="demo-name" data-i18n="home.demo-name">Mika the Fox</p>
-                            <p class="demo-handle">links.gftv.asia/mika</p>
-                            <ul class="demo-links">
-                                <li><span data-icon="brush"></span><span data-i18n="home.demo-link-1">Commission info</span></li>
-                                <li><span data-icon="twitch"></span><span data-i18n="home.demo-link-2">Watch me stream</span></li>
-                                <li><span data-icon="telegram"></span><span data-i18n="home.demo-link-3">Sticker pack</span></li>
-                                <li><span data-icon="shop"></span><span data-i18n="home.demo-link-4">Badge shop</span></li>
-                            </ul>
+                <div class="hero-art" id="heroArt" aria-hidden="true">
+                    <canvas class="hero-scene" id="heroScene"></canvas>
+                    <div class="hero-flat">
+                        <span class="orbit orbit-1" data-icon="instagram"></span>
+                        <span class="orbit orbit-2" data-icon="telegram"></span>
+                        <span class="orbit orbit-3" data-icon="youtube"></span>
+                        <span class="orbit orbit-4" data-icon="furaffinity"></span>
+                        <span class="orbit orbit-5" data-icon="kofi"></span>
+                        <div class="phone">
+                            <div class="phone-screen">
+                                <div class="demo-avatar"><span data-icon="smile"></span></div>
+                                <p class="demo-name" data-i18n="home.demo-name">Mika the Fox</p>
+                                <p class="demo-handle">links.gftv.asia/mika</p>
+                                <p class="demo-cons-label" data-i18n="cons.attending">I'll be attending:</p>
+                                <ul class="demo-cons">
+                                    <li><img src="/assets/flags/sg.svg" alt="" width="14" height="14"><span>Little Island Furcon</span></li>
+                                    <li><img src="/assets/flags/my.svg" alt="" width="14" height="14"><span>Furs Upon Malaysia</span></li>
+                                </ul>
+                                <ul class="demo-links">
+                                    <li><span data-icon="brush"></span><span data-i18n="home.demo-link-1">Commission info</span></li>
+                                    <li><span data-icon="twitch"></span><span data-i18n="home.demo-link-2">Watch me stream</span></li>
+                                    <li><span data-icon="telegram"></span><span data-i18n="home.demo-link-3">Sticker pack</span></li>
+                                </ul>
+                            </div>
                         </div>
                     </div>
                 </div>
+            </div>
+        </section>
+
+        <section class="band band-cons" id="consWeek" aria-labelledby="consWeekTitle">
+            <div class="band-inner">
+                <p class="band-kicker"><span data-icon="ticket"></span><span data-i18n="home.cons-kicker">From GFTV FURST, updated daily</span></p>
+                <h2 id="consWeekTitle" class="mega" data-i18n="home.cons-title">Furcons this week</h2>
+                <p class="band-sub" data-i18n="home.cons-body">Every furry convention on now or starting in the next seven days, from GFTV's convention status tracker. Tap one for its dates, status and website.</p>
+                <ul class="week-cards" id="weekCards" aria-busy="true">
+                    <li class="week-card skeleton" aria-hidden="true"></li>
+                    <li class="week-card skeleton" aria-hidden="true"></li>
+                    <li class="week-card skeleton" aria-hidden="true"></li>
+                </ul>
+                <p class="week-empty" id="weekEmpty" hidden></p>
+                <p class="week-foot">
+                    <a class="btn btn-cyan btn-pill" href="https://docs.google.com/spreadsheets/d/1RsV9ZaO-l7Vymgsb8PoLD1iRgQtRLGifir-0Hl23-VI/edit" target="_blank" rel="noopener"><span data-i18n="home.cons-all">See every con on GFTV FURST</span><span data-icon="external"></span></a>
+                    <span class="week-updated" id="weekUpdated"></span>
+                </p>
             </div>
         </section>
 
@@ -107,6 +135,31 @@
                     <div class="stack-card c-youtube"><span class="sc-avatar"></span><span class="sc-line"></span><span data-icon="youtube"></span></div>
                     <div class="stack-card c-instagram"><span class="sc-avatar"></span><span class="sc-line"></span><span data-icon="instagram"></span></div>
                     <div class="stack-pill"><span data-icon="link"></span>/yourname</div>
+                </div>
+            </div>
+        </section>
+
+        <section class="band band-badges" aria-labelledby="badgesTitle">
+            <div class="band-inner split">
+                <div class="badge-board" aria-hidden="true">
+                    <div class="badge-card">
+                        <p class="badge-label" data-i18n="cons.attending">I'll be attending:</p>
+                        <ul class="con-pills">
+                            <li><span class="con-pill"><img class="con-flag" src="/assets/flags/sg.svg" alt="" width="20" height="20"><span class="con-name">Little Island Furcon</span><span class="con-when">Jun</span></span></li>
+                            <li><span class="con-pill"><img class="con-flag" src="/assets/flags/jp.svg" alt="" width="20" height="20"><span class="con-name">JMoF</span><span class="con-when">Feb</span></span></li>
+                            <li><span class="con-pill"><img class="con-flag" src="/assets/flags/us.svg" alt="" width="20" height="20"><span class="con-name">Anthrocon</span><span class="con-when">Jul</span></span></li>
+                        </ul>
+                        <p class="badge-label" data-i18n="cons.attended">I've attended:</p>
+                        <ul class="con-pills">
+                            <li><span class="con-pill past"><img class="con-flag" src="/assets/flags/de.svg" alt="" width="20" height="20"><span class="con-name">Eurofurence</span><span class="con-when">2025</span></span></li>
+                            <li><span class="con-pill past"><img class="con-flag" src="/assets/flags/th.svg" alt="" width="20" height="20"><span class="con-name">Thailand Furry Fiesta</span><span class="con-when">2025</span></span></li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="split-copy">
+                    <h2 id="badgesTitle" class="display" data-i18n="home.badges-title">Show off your con list</h2>
+                    <p data-i18n="home.badges-body">Pick the furcons you're going to from more than 1,500 cons around the world, and the ones you've been to since 2020. They sit under your name as pills, each with its country's flag, so friends know where to find you.</p>
+                    <a class="btn btn-ink btn-pill" href="/register"><span data-i18n="home.cta">Get your page for free!</span><span data-icon="arrow-right"></span></a>
                 </div>
             </div>
         </section>
@@ -150,25 +203,25 @@
 
         <section class="band band-how" aria-labelledby="howTitle">
             <div class="band-inner">
-                <h2 id="howTitle" class="display center" data-i18n="home.how-title">How it works</h2>
+                <p class="how-kicker" id="howTitle" data-i18n="home.how-title">How it works</p>
                 <ol class="how-steps">
                     <li class="how-step s1">
-                        <span class="step-no">1</span>
-                        <span data-icon="user"></span>
-                        <h3 data-i18n="home.how-1-title">Claim your name</h3>
+                        <span class="step-no" data-i18n="home.step-1">Step 1</span>
+                        <h3 class="poster" data-i18n="home.how-1-title">Claim your name</h3>
                         <p data-i18n="home.how-1-body">Pick a name for your page and set a password. No email needed.</p>
+                        <span class="step-art" data-icon="user"></span>
                     </li>
                     <li class="how-step s2">
-                        <span class="step-no">2</span>
-                        <span data-icon="link"></span>
-                        <h3 data-i18n="home.how-2-title">Add your links</h3>
+                        <span class="step-no" data-i18n="home.step-2">Step 2</span>
+                        <h3 class="poster" data-i18n="home.how-2-title">Add your links</h3>
                         <p data-i18n="home.how-2-body">Add as many links as you like, put them in order, and hide any for later. Or send visitors straight to one link.</p>
+                        <span class="step-art" data-icon="link"></span>
                     </li>
                     <li class="how-step s3">
-                        <span class="step-no">3</span>
-                        <span data-icon="qr"></span>
-                        <h3 data-i18n="home.how-3-title">Share your QR</h3>
+                        <span class="step-no" data-i18n="home.step-3">Step 3</span>
+                        <h3 class="poster" data-i18n="home.how-3-title">Share your QR</h3>
                         <p data-i18n="home.how-3-body">Share your link anywhere, or show your QR code so people can scan it.</p>
+                        <span class="step-art" data-icon="qr"></span>
                     </li>
                 </ol>
             </div>
@@ -259,8 +312,16 @@
 
         <section class="band band-cta" aria-labelledby="ctaTitle">
             <div class="band-inner center">
-                <h2 id="ctaTitle" class="display" data-i18n="home.cta-title">Your corner of the internet, one link away</h2>
-                <a class="btn btn-ink btn-pill" href="/register"><span data-i18n="home.cta-claim">Claim yours now!</span><span data-icon="arrow-right"></span></a>
+                <h2 id="ctaTitle" class="mega" data-i18n="home.cta-title">Your corner of the internet, one link away</h2>
+                <form class="claim claim-cta" id="claimFormEnd" novalidate>
+                    <label class="visually-hidden" for="claimSlugEnd" data-i18n="home.claim-label">Choose your page name</label>
+                    <div class="slug-input">
+                        <span class="slug-host" aria-hidden="true">links.gftv.asia/</span>
+                        <input id="claimSlugEnd" name="slug" type="text" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="32" placeholder="yourname" data-i18n-attr="placeholder:home.claim-placeholder" aria-describedby="claimStatusEnd">
+                    </div>
+                    <button class="btn btn-ink" type="submit"><span data-i18n="home.cta-claim">Claim yours now!</span><span data-icon="arrow-right"></span></button>
+                </form>
+                <p class="field-status claim-status" id="claimStatusEnd" role="status" aria-live="polite"></p>
             </div>
         </section>
     </main>

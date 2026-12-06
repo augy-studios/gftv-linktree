@@ -175,6 +175,27 @@
                         </div>
                     </form>
 
+                    <div class="panel-section u-mt-1 cons-box" id="consBox">
+                        <div class="row between">
+                            <h3 class="u-m-0" data-i18n="cons.editor-title">Furcons</h3>
+                            <button class="btn btn-primary btn-small" type="button" id="consOpen" aria-haspopup="dialog" aria-controls="consModal"><span data-icon="plus"></span><span data-i18n="cons.add">Add cons</span></button>
+                        </div>
+                        <p class="muted small u-mt-075" data-i18n="cons.editor-body">Show which furry conventions you'll be at, and the ones you've been to. They appear under your name as pills, each with its country's flag. Dates and statuses come from GFTV FURST.</p>
+                        <ul class="con-pills editable u-mt-075" id="consPicked" aria-label="Your cons" data-i18n-attr="aria-label:cons.editor-list"></ul>
+                        <p class="empty-state cons-empty" id="consEmpty" hidden data-i18n="cons.editor-empty">No cons yet. Add the ones you're going to, or have been to.</p>
+                        <div class="factor-row u-mt-075">
+                            <div class="what">
+                                <span data-icon="award"></span>
+                                <div><span id="consAttendedLabel" data-i18n="cons.show-attended">Show cons I've attended</span><small id="consAttendedHint" data-i18n="cons.show-attended-hint">Cons that are over move to an "I've attended" row.</small></div>
+                            </div>
+                            <label class="switch">
+                                <input type="checkbox" id="consAttendedToggle" aria-labelledby="consAttendedLabel" aria-describedby="consAttendedHint">
+                                <span class="track" aria-hidden="true"></span>
+                            </label>
+                        </div>
+                        <div class="callout danger" id="consError" role="alert"></div>
+                    </div>
+
                     <div class="panel-section u-mt-1">
                         <h3 data-i18n="testimonial.title">Loved OneLink?</h3>
                         <p class="muted small" data-i18n="testimonial.body">Tell us about it, and your testimonial might be featured on the home page.</p>
@@ -388,6 +409,58 @@
             <p class="mode-note" id="modeNote" hidden></p>
             <p class="modal-section-label" data-i18n="theme.color-label">Colour theme</p>
             <div class="swatch-grid" id="swatchGrid"></div>
+        </div>
+    </div>
+
+    <div class="modal-backdrop sheet hidden" id="consModal">
+        <div class="modal glass-card con-picker" role="dialog" aria-modal="true" aria-labelledby="consModalTitle">
+            <div class="modal-head">
+                <div>
+                    <p class="con-eyebrow"><span data-icon="ticket"></span><span>GFTV FURST</span></p>
+                    <h2 id="consModalTitle" data-i18n="cons.picker-title">Your furcons</h2>
+                </div>
+                <button class="icon-btn small" type="button" data-close-modal="consModal" aria-label="Close" data-i18n-attr="aria-label:common.close">
+                    <span data-icon="close"></span>
+                </button>
+            </div>
+            <div class="segmented con-tabs" role="group" id="consTabs" aria-label="Which cons" data-i18n-attr="aria-label:cons.tabs-label">
+                <button type="button" data-tab="upcoming" aria-pressed="true"><span data-icon="calendar"></span><span data-i18n="cons.tab-upcoming">Upcoming</span></button>
+                <button type="button" data-tab="past" aria-pressed="false"><span data-icon="award"></span><span data-i18n="cons.tab-past">Been there</span></button>
+                <button type="button" data-tab="picked" aria-pressed="false"><span data-icon="check"></span><span id="consPickedTab"></span></button>
+            </div>
+            <label class="con-search">
+                <span data-icon="search"></span>
+                <span class="visually-hidden" data-i18n="cons.search-label">Search cons</span>
+                <input id="consSearch" type="search" autocomplete="off" spellcheck="false" maxlength="80" placeholder="Search by con or country" data-i18n-attr="placeholder:cons.search-placeholder">
+            </label>
+            <div class="con-regions" role="group" id="consRegions" aria-label="Region" data-i18n-attr="aria-label:cons.region-label">
+                <button type="button" data-region="all" aria-pressed="true" data-i18n="cons.region-all">Everywhere</button>
+                <button type="button" data-region="asia" aria-pressed="false" data-i18n="cons.region-asia">Asia</button>
+                <button type="button" data-region="oceania" aria-pressed="false" data-i18n="cons.region-oceania">Oceania</button>
+                <button type="button" data-region="europe" aria-pressed="false" data-i18n="cons.region-europe">Europe</button>
+                <button type="button" data-region="americas" aria-pressed="false" data-i18n="cons.region-americas">Americas</button>
+                <button type="button" data-region="africa" aria-pressed="false" data-i18n="cons.region-africa">Africa</button>
+            </div>
+            <p class="con-count" id="consCount" role="status" aria-live="polite"></p>
+            <div class="con-list" id="consList" aria-busy="true"></div>
+            <div class="con-picker-foot">
+                <p class="con-save-state" id="consSaveState" role="status" aria-live="polite"></p>
+                <button class="btn btn-primary" type="button" data-close-modal="consModal"><span data-i18n="cons.done">Done</span></button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-backdrop hidden" id="consWarnModal">
+        <div class="modal glass-card" role="alertdialog" aria-modal="true" aria-labelledby="consWarnTitle" aria-describedby="consWarnBody">
+            <div class="modal-head">
+                <h2 id="consWarnTitle" data-i18n="cons.warn-title">Heads up</h2>
+            </div>
+            <div class="con-warn-pill" id="consWarnPill"></div>
+            <p id="consWarnBody"></p>
+            <div class="actions">
+                <button class="btn btn-primary" type="button" id="consWarnYes"><span data-i18n="cons.warn-yes">Add it anyway</span></button>
+                <button class="btn" type="button" data-close-modal="consWarnModal"><span data-i18n="cons.warn-no">Not now</span></button>
+            </div>
         </div>
     </div>
 

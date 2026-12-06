@@ -4,7 +4,8 @@
   "description": "Build-time helpers for OneLink GFTV. Nothing here is deployed.",
   "type": "module",
   "scripts": {
-    "icons": "node make-icon-data.mjs && node make-icon-sets.mjs"
+    "icons": "node make-icon-data.mjs && node make-icon-sets.mjs",
+    "flags": "node make-flags.mjs"
   },
   "devDependencies": {
     "@iconify-json/game-icons": "1.2.4",

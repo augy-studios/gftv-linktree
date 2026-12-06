@@ -8,6 +8,7 @@
 
 import { addressBlocked, dormantFrom, isDormant } from './validate.js';
 import { avatarUrl } from './avatar.js';
+import { or } from './values.js';
 
 // A visitor's view of a link. Hidden, removed and blocked links never get
 // this far.
@@ -37,7 +38,66 @@ export function servableLinks(links, blocked) {
 // redirectUrl is set when the page sends visitors on to one address rather
 // than listing links. A redirect the block lists now catch is dropped, and
 // the page falls back to its links.
-export function publicPage(page, links, blocked) {
+// A furry convention from GFTV FURST (migration 019), for the picker, a
+// page's pills and the home page. info is the sheet's Links cell as text; the
+// browser only makes a link of an http or https address in it.
+export function publicFurcon(con) {
+  return {
+    id: con.id,
+    year: con.year,
+    name: con.name,
+    region: or(con.region, ''),
+    country: or(con.country, null),
+    status: or(con.status, ''),
+    start: or(con.start_date, null),
+    end: or(con.end_date, null),
+    dateText: or(con.date_text, null),
+    online: or(con.online, null),
+    coverage: or(con.coverage, null),
+    info: or(con.info, null),
+  };
+}
+
+// The cons a page picked, in date order (undated ones by year, then name).
+// Ids whose con is not in the list are left out. With show_attended off,
+// the cons that are over are left out too; the browser makes the same split
+// by the visitor's own date.
+export function publicAttending(page, cons, today) {
+  let ids = [];
+  if (Array.isArray(page.attending_furcons)) {
+    ids = page.attending_furcons;
+  }
+  const byId = new Map(or(cons, []).map((con) => [con.id, con]));
+  const showAttended = page.show_attended !== false;
+  return ids
+    .map((id) => byId.get(id))
+    .filter(Boolean)
+    .filter((con) => {
+      if (showAttended || !today) {
+        return true;
+      }
+      const last = or(con.end_date, con.start_date);
+      if (last) {
+        return last >= today;
+      }
+      return Number(con.year) >= Number(today.slice(0, 4));
+    })
+    .sort((left, right) => {
+      // An undated con sorts after every dated one of its year.
+      const leftDate = or(left.start_date, `${left.year}-12-32`);
+      const rightDate = or(right.start_date, `${right.year}-12-32`);
+      if (leftDate < rightDate) {
+        return -1;
+      }
+      if (leftDate > rightDate) {
+        return 1;
+      }
+      return left.name.localeCompare(right.name);
+    })
+    .map(publicFurcon);
+}
+
+export function publicPage(page, links, blocked, cons = [], today = null) {
   let redirect = null;
   if (page.redirect_url && !addressBlocked(page.redirect_url, blocked)) {
     redirect = page.redirect_url;
@@ -56,6 +116,9 @@ export function publicPage(page, links, blocked) {
     // On the GFTV team, as an admin has confirmed (migration 015). Only the
     // date and the optional role go out; which admin did it stays here.
     team: publicTeam(page),
+    // "I'll be attending" and "I've attended" (migration 019).
+    attending: publicAttending(page, cons, today),
+    showAttended: page.show_attended !== false,
   };
 }
 
@@ -197,6 +260,10 @@ export function ownerPage(page, links, security, limits = null) {
   if (limits !== null && limits !== undefined && limits.rename !== null && limits.rename !== undefined) {
     rename = limits.rename;
   }
+  let ownerCons = [];
+  if (limits && limits.cons) {
+    ownerCons = limits.cons;
+  }
   // Whether Telegram is linked, and the @handle the owner linked. The
   // numeric chat id stays here.
   let telegram;
@@ -224,6 +291,10 @@ export function ownerPage(page, links, security, limits = null) {
     // Hidden after repeated attempts at harmful addresses, until staff look.
     quarantined: Boolean(page.quarantined_at),
     team: publicTeam(page),
+    // The cons the owner picked (all of them, over or not) and whether the
+    // page shows the ones that are over.
+    attending: publicAttending({ attending_furcons: page.attending_furcons, show_attended: true }, ownerCons, null),
+    showAttended: page.show_attended !== false,
     links: linkList.sort((left, right) => left.order_index - right.order_index).map(ownerLink),
     linkCap,
     linkCapRequest,

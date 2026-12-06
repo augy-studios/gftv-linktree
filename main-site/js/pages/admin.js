@@ -497,6 +497,92 @@ loaders.overview = async () => {
 };
 
 // ---------------------------------------------------------------------------
+// Furcons (admins): when GFTV FURST was last read, and a button to read it now
+// ---------------------------------------------------------------------------
+
+function furconStat(value, labelKey, params = {}, extraClass = '') {
+  return createElement('div', { class: `glass-card stat${extraClass}` }, [
+    createElement('div', { class: 'value', text: value }),
+    createElement('div', { class: 'label', text: translate(labelKey, params) }),
+  ]);
+}
+
+function renderFurcons(sync) {
+  const grid = byId('furconsStats');
+  grid.removeAttribute('aria-busy');
+  let when = translate('admin.furcons-never');
+  if (sync.fetchedAt) {
+    when = formatDate(sync.fetchedAt);
+  }
+  let howKey = 'admin.furcons-by-cron';
+  if (sync.trigger === 'admin') {
+    howKey = 'admin.furcons-by-admin';
+  }
+  const stats = [furconStat(when, 'admin.furcons-last', {}, ' stat-date')];
+  if (sync.fetchedAt) {
+    stats.push(
+      furconStat(formatNumber(sync.total), 'admin.furcons-total'),
+      furconStat(formatNumber(sync.upcoming + sync.ongoing), 'admin.furcons-week'),
+    );
+  }
+  grid.replaceChildren(...stats);
+
+  const detail = byId('furconsDetail');
+  const parts = [];
+  if (sync.fetchedAt) {
+    let by = '';
+    if (sync.by) {
+      by = sync.by;
+    }
+    parts.push(createElement('p', { class: 'small muted', text: translate(howKey, { name: by }) }));
+    const years = Object.entries(sync.years).sort(([left], [right]) => Number(right) - Number(left));
+    if (years.length > 0) {
+      parts.push(createElement('ul', { class: 'furcon-years' }, years.map(([year, count]) => createElement('li', {}, [
+        createElement('strong', { text: year }),
+        ' ',
+        createElement('span', { class: 'muted', text: translate('admin.furcons-year-count', { count }) }),
+      ]))));
+    }
+  }
+  if (sync.lastError) {
+    parts.push(createElement('p', { class: 'callout danger', text: translate('admin.furcons-failed', { when: formatDate(sync.lastAttemptAt), error: sync.lastError }) }));
+  }
+  for (const problem of sync.errors) {
+    parts.push(createElement('p', { class: 'callout warn', text: translate('admin.furcons-tab-error', { tab: problem.tab, error: problem.error }) }));
+  }
+  parts.push(createElement('p', { class: 'small u-mt-075' }, [
+    createElement('a', { class: 'text-link', href: sync.sheetUrl, target: '_blank', rel: 'noopener', text: translate('admin.furcons-open-sheet') }),
+  ]));
+  detail.replaceChildren(...parts);
+}
+
+loaders.furcons = async () => {
+  byId('furconsError').textContent = '';
+  try {
+    const { sync } = await api('/api/admin/furcons');
+    renderFurcons(sync);
+  } catch (error) {
+    if (!guardSession(error)) {
+      byId('furconsError').textContent = errorText(error);
+    }
+  }
+};
+
+byId('furconsRefetch').addEventListener('click', () => {
+  withBusy(byId('furconsRefetch'), byId('furconsError'), async () => {
+    const data = await post('/api/admin/furcons', { action: 'refetch' });
+    renderFurcons(data.sync);
+    if (data.recent) {
+      toast(translate('admin.furcons-recent'));
+    } else if (data.sync.lastError) {
+      toast(translate('admin.furcons-refetch-failed'));
+    } else {
+      toast(translate('admin.furcons-refetched', { count: data.sync.total }));
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Reports
 // ---------------------------------------------------------------------------
 

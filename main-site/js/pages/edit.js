@@ -16,6 +16,7 @@ import { drawColumns, fillBarList, dayLabel } from '../insights.js';
 import { wireSlugCheck, normaliseSlugInput } from '../slug-check.js';
 import { setEmailUi } from '../email-ui.js';
 import { startEmailBox } from '../email-account.js';
+import { startConsBox, renderConsBox, relabelConsPicker } from '../furcon-picker.js';
 
 const byId = (id) => document.getElementById(id);
 let page = null;
@@ -65,6 +66,8 @@ function setPage(next) {
   render();
 }
 
+startConsBox(() => page, setPage);
+
 function render() {
   if (!page) {
     return;
@@ -78,6 +81,7 @@ function render() {
   renderRedirect();
   renderLinks();
   renderProfile();
+  renderConsBox();
   renderShare();
   renderSecurity();
   renderStats();
@@ -1846,6 +1850,7 @@ byId('signOut').addEventListener('click', async () => {
 });
 
 onChange(render);
+onChange(relabelConsPicker);
 load();
 
 // The Email box under Security > Ways back in (docs/email-verification.md). It

@@ -43,6 +43,7 @@ export const TABLES = Object.freeze({
   pageStats: 'gftvonelink_page_stats',
   testimonials: 'gftvonelink_testimonials',
   settings: 'gftvonelink_settings',
+  furcons: 'gftvonelink_furcons',
   linkCapRequests: 'gftvonelink_link_cap_requests',
   slugChanges: 'gftvonelink_slug_changes',
   audit: 'gftvonelink_audit_logs',
