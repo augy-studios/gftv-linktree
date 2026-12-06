@@ -3,9 +3,9 @@
 //                                     seven days, for the home page
 //
 // From GFTV FURST, GFTV's furry convention status tracker, as the site last
-// read it (api/_lib/furcons.js; daily, or when an admin refetches). Cached at
-// the edge for a few minutes: the sheet itself changes at most a few times a
-// day.
+// read it (api/_lib/furcons.js; daily, or when an admin refetches). Never
+// cached, so a refetch shows at once; the full list is kept in memory on the
+// server until the next read of the sheet.
 
 import { route, guard, ok, fail, query } from '../_lib/http.js';
 import { publicFurcon } from '../_lib/serialize.js';
@@ -35,7 +35,7 @@ export default route('public/furcons', async (request, response) => {
   if (guard(request, response, ['GET'])) {
     return;
   }
-  response.setHeader('Cache-Control', 'public, max-age=300, s-maxage=600, stale-while-revalidate=86400');
+  response.setHeader('Cache-Control', 'no-store');
   const state = await readSyncState();
   const fetchedAt = from(state, 'fetchedAt');
   if (query(request, 'view') === 'week') {
@@ -48,11 +48,10 @@ export default route('public/furcons', async (request, response) => {
   }
   let cons;
   try {
-    cons = await furconCatalogue();
+    cons = await furconCatalogue(fetchedAt);
   } catch (cause) {
-    // Deployed before migration 019: no list yet, and nothing to cache.
+    // Deployed before migration 019: no list yet.
     if (missingSchema(cause)) {
-      response.setHeader('Cache-Control', 'no-store');
       return fail(response, 503, 'furcons_unavailable');
     }
     throw cause;

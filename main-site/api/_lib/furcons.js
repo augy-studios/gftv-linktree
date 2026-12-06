@@ -748,16 +748,17 @@ export async function loadFurcons({ includeGone = false } = {}) {
   return all;
 }
 
-// The picker's list, kept for a few minutes per server instance.
-const CATALOGUE_MS = 5 * 60 * 1000;
+// The picker's list, kept per server instance until the sheet is read again:
+// version is the sync state's fetchedAt, so a refetch on any instance (or by
+// the cron) shows on every instance at once.
 let catalogue = null;
 
-export async function furconCatalogue() {
-  if (catalogue && Date.now() - catalogue.at < CATALOGUE_MS) {
+export async function furconCatalogue(version = null) {
+  if (catalogue && catalogue.version === version) {
     return catalogue.rows;
   }
   const rows = await loadFurcons();
-  catalogue = { at: Date.now(), rows };
+  catalogue = { version, rows };
   return rows;
 }
 

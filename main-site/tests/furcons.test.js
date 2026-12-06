@@ -291,10 +291,9 @@ test('furcons: the picker list and the home page week', async () => {
   const empty = await browser().call(publicFurcons);
   assert.deepEqual(empty.json.cons, []);
   await runCron();
-  forgetCatalogue();
   const list = await browser().call(publicFurcons);
   assert.equal(list.json.cons.length, 13);
-  assert.match(list.headers['cache-control'], /s-maxage/);
+  assert.equal(list.headers['cache-control'], 'no-store', 'a refetch shows at once');
   const harbour = list.json.cons.find((con) => con.name === 'Harbour Howl');
   assert.deepEqual(Object.keys(harbour).sort(), ['country', 'coverage', 'dateText', 'end', 'id', 'info', 'name', 'online', 'region', 'start', 'status', 'year']);
   assert.equal(harbour.country, 'hk');
@@ -304,6 +303,14 @@ test('furcons: the picker list and the home page week', async () => {
   assert.deepEqual(week.json.upcoming.map((con) => con.name), ['Patas', 'Furs Upon Malaysia']);
   assert.equal(week.json.upcoming[0].country, 'br');
   assert.ok(week.json.fetchedAt);
+  assert.equal(week.headers['cache-control'], 'no-store');
+
+  // A refetch on another server instance: this one's list in memory is
+  // dropped as soon as the saved fetchedAt changes.
+  fake.table('gftvonelink_furcons').find((con) => con.name === 'Harbour Howl').gone_at = new Date().toISOString();
+  fake.table('gftvonelink_settings').find((row) => row.key === 'furcons_sync').value.fetchedAt = new Date(Date.now() + 1000).toISOString();
+  const after = await browser().call(publicFurcons);
+  assert.equal(after.json.cons.length, 12);
 });
 
 // --- a page's cons -------------------------------------------------------------
