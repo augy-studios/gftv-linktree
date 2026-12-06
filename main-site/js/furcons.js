@@ -213,6 +213,22 @@ export function conPill(con, { onClick = null, past = false, tag = 'button' } = 
   }, children);
 }
 
+// A con as its flag alone, for a row shown as flags only: a round button
+// that opens the con's sheet. Its name, region and dates are its label.
+export function conFlagButton(con, { past = false } = {}) {
+  let pastClass = '';
+  if (past) {
+    pastClass = ' past';
+  }
+  return createElement('button', {
+    class: `con-flag-btn status-${statusKey(con.status)}${pastClass}`,
+    type: 'button',
+    'aria-label': conSummary(con),
+    title: conSummary(con),
+    onclick: () => openConSheet(con),
+  }, [flagNode(con.country)]);
+}
+
 // --- the con's sheet ------------------------------------------------------------
 
 const SHEET_ID = 'conSheet';
@@ -302,16 +318,30 @@ export function openConSheet(con) {
 // --- the rows on a public page ---------------------------------------------------
 
 const COLLAPSE_AFTER = 8;
+// Flags take far less room, so a row of them folds later.
+const COLLAPSE_FLAGS_AFTER = 24;
 
-// One labelled row of pills; past ones show their year. More than
-// COLLAPSE_AFTER fold behind a "+N more" pill.
-function pillRow(id, label, cons, past) {
-  const list = createElement('ul', { class: 'con-pills', 'aria-labelledby': id });
-  const items = cons.map((con) => createElement('li', {}, [conPill(con, { past })]));
-  list.append(...items.slice(0, COLLAPSE_AFTER));
-  if (items.length > COLLAPSE_AFTER) {
-    const rest = items.slice(COLLAPSE_AFTER);
-    const more = createElement('button', { class: 'con-pill con-more', type: 'button', text: translate('cons.more', { count: rest.length }) });
+// One labelled row of pills; past ones show their year. minimal: flags only.
+// More than COLLAPSE_AFTER (COLLAPSE_FLAGS_AFTER) fold behind a "+N more" pill.
+function pillRow(id, label, cons, past, minimal) {
+  let listClass = 'con-pills';
+  let limit = COLLAPSE_AFTER;
+  let makeItem = (con) => conPill(con, { past });
+  if (minimal) {
+    listClass = 'con-pills minimal';
+    limit = COLLAPSE_FLAGS_AFTER;
+    makeItem = (con) => conFlagButton(con, { past });
+  }
+  const list = createElement('ul', { class: listClass, 'aria-labelledby': id });
+  const items = cons.map((con) => createElement('li', {}, [makeItem(con)]));
+  list.append(...items.slice(0, limit));
+  if (items.length > limit) {
+    const rest = items.slice(limit);
+    const moreText = translate('cons.more', { count: rest.length });
+    let more = createElement('button', { class: 'con-pill con-more', type: 'button', text: moreText });
+    if (minimal) {
+      more = createElement('button', { class: 'con-flag-btn con-more', type: 'button', 'aria-label': moreText, title: moreText, text: `+${rest.length}` });
+    }
     const moreItem = createElement('li', {}, [more]);
     more.addEventListener('click', () => {
       moreItem.replaceWith(...rest);
@@ -328,8 +358,9 @@ function pillRow(id, label, cons, past) {
   ]);
 }
 
-// "I'll be attending:" and, when the owner shows them, "I've attended:".
-// The split is by the visitor's own date. Null when there is nothing to show.
+// "I'll be attending:" and, when the owner shows them, "I've attended:", each
+// as pills or, as the owner chose, flags only (consMinimal). The split is by
+// the visitor's own date. Null when there is nothing to show.
 export function attendingRows(page) {
   let cons = [];
   if (Array.isArray(page.attending)) {
@@ -345,12 +376,16 @@ export function attendingRows(page) {
   if (coming.length === 0 && attended.length === 0) {
     return null;
   }
+  let minimal = { coming: false, attended: false };
+  if (page.consMinimal && typeof page.consMinimal === 'object') {
+    minimal = page.consMinimal;
+  }
   const rows = createElement('div', { class: 'con-rows' });
   if (coming.length > 0) {
-    rows.append(pillRow('consComing', translate('cons.attending'), coming, false));
+    rows.append(pillRow('consComing', translate('cons.attending'), coming, false, minimal.coming === true));
   }
   if (attended.length > 0) {
-    rows.append(pillRow('consAttended', translate('cons.attended'), attended, true));
+    rows.append(pillRow('consAttended', translate('cons.attended'), attended, true, minimal.attended === true));
   }
   return rows;
 }

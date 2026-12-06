@@ -97,6 +97,11 @@ export function publicAttending(page, cons, today) {
     .map(publicFurcon);
 }
 
+// Which rows of cons show as flags only (migration 020; both off before it).
+export function publicConsMinimal(page) {
+  return { coming: page.cons_minimal_coming === true, attended: page.cons_minimal_attended === true };
+}
+
 export function publicPage(page, links, blocked, cons = [], today = null) {
   let redirect = null;
   if (page.redirect_url && !addressBlocked(page.redirect_url, blocked)) {
@@ -119,6 +124,7 @@ export function publicPage(page, links, blocked, cons = [], today = null) {
     // "I'll be attending" and "I've attended" (migration 019).
     attending: publicAttending(page, cons, today),
     showAttended: page.show_attended !== false,
+    consMinimal: publicConsMinimal(page),
   };
 }
 
@@ -295,6 +301,7 @@ export function ownerPage(page, links, security, limits = null) {
     // page shows the ones that are over.
     attending: publicAttending({ attending_furcons: page.attending_furcons, show_attended: true }, ownerCons, null),
     showAttended: page.show_attended !== false,
+    consMinimal: publicConsMinimal(page),
     links: linkList.sort((left, right) => left.order_index - right.order_index).map(ownerLink),
     linkCap,
     linkCapRequest,

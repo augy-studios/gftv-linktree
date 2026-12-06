@@ -2070,6 +2070,31 @@ button.con-pill:focus-visible { outline: 2px solid var(--focus-ring); outline-of
 .con-pill.status-cancelled .con-name, .con-pill.status-closed .con-name { text-decoration: line-through; text-decoration-thickness: 1.5px; }
 .con-pill.con-more { padding-inline: 0.9rem; color: var(--text-muted); }
 
+/* A row shown as flags only: each con a round flag button. */
+.con-pills.minimal { gap: 0.35rem; }
+.con-flag-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--con-border, var(--border));
+  border-radius: 50%;
+  background: var(--con-bg, var(--surface-active));
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color var(--motion) ease, transform var(--motion) ease;
+}
+.con-flag-btn .con-flag { width: 30px; height: 30px; }
+.con-flag-btn:hover { background: var(--surface-hover); transform: translateY(-1px); }
+.con-flag-btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.con-flag-btn.past .con-flag { filter: saturate(0.6); opacity: 0.85; }
+.con-flag-btn.status-cancelled .con-flag, .con-flag-btn.status-closed .con-flag { opacity: 0.45; }
+.con-flag-btn.con-more { width: auto; min-width: 40px; padding-inline: 0.6rem; border-radius: 999px; }
+
 /* The status chip, in the sheet, the picker and the home page's cards. */
 .con-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.5rem; }
 .con-chip {
@@ -2105,6 +2130,14 @@ button.con-pill:focus-visible { outline: 2px solid var(--focus-ring); outline-of
 /* The editor: the cons picked so far, each with a remove button. */
 .cons-empty { padding: 1rem; }
 .con-pills.editable { justify-content: flex-start; }
+.cons-style { display: grid; gap: 0.55rem; padding: 0.85rem; border: 1px solid var(--border); border-radius: 14px; }
+.cons-style-title { display: flex; align-items: center; gap: 0.4rem; font-weight: 700; }
+.cons-style-title svg { width: 16px; height: 16px; }
+.cons-style-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem 0.75rem; }
+.cons-style-row[hidden] { display: none; }
+.cons-style-label { font-size: 0.875rem; font-weight: 600; }
+.cons-style .segmented { margin-bottom: 0; }
+.cons-style .segmented button { min-height: 36px; padding: 0.25rem 0.75rem; font-size: 0.875rem; }
 .con-picked { position: relative; display: inline-flex; max-width: 100%; }
 .con-picked .con-pill { padding-inline-end: 2.1rem; }
 .con-remove {

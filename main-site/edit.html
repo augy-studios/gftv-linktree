@@ -193,6 +193,24 @@
                                 <span class="track" aria-hidden="true"></span>
                             </label>
                         </div>
+                        <div class="cons-style u-mt-075" id="consStyle">
+                            <p class="cons-style-title"><span data-icon="eye"></span><span data-i18n="cons.style-title">How each row looks</span></p>
+                            <div class="cons-style-row" id="consStyleComingRow">
+                                <span class="cons-style-label" id="consStyleComingLabel" data-i18n="cons.attending">I'll be attending:</span>
+                                <div class="segmented" role="group" id="consStyleComing" data-row="coming" aria-labelledby="consStyleComingLabel">
+                                    <button type="button" data-minimal="false" aria-pressed="true" data-i18n="cons.style-full">Names</button>
+                                    <button type="button" data-minimal="true" aria-pressed="false" data-i18n="cons.style-flags">Flags only</button>
+                                </div>
+                            </div>
+                            <div class="cons-style-row" id="consStyleAttendedRow">
+                                <span class="cons-style-label" id="consStyleAttendedLabel" data-i18n="cons.attended">I've attended:</span>
+                                <div class="segmented" role="group" id="consStyleAttended" data-row="attended" aria-labelledby="consStyleAttendedLabel">
+                                    <button type="button" data-minimal="false" aria-pressed="true" data-i18n="cons.style-full">Names</button>
+                                    <button type="button" data-minimal="true" aria-pressed="false" data-i18n="cons.style-flags">Flags only</button>
+                                </div>
+                            </div>
+                            <small class="muted" data-i18n="cons.style-hint">Flags only shows each con as its country's flag. Visitors tap a flag to see which con it is.</small>
+                        </div>
                         <div class="callout danger" id="consError" role="alert"></div>
                     </div>
 

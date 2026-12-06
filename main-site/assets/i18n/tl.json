@@ -1133,6 +1133,12 @@
   "cons.editor-empty": "Wala pang con. Idagdag ang mga pupuntahan mo, o napuntahan mo na.",
   "cons.show-attended": "Ipakita ang mga con na napuntahan ko na",
   "cons.show-attended-hint": "Lilipat sa hanay na \"Napuntahan ko na\" ang mga tapos nang con.",
+  "cons.style-title": "Itsura ng bawat hanay",
+  "cons.style-full": "Mga pangalan",
+  "cons.style-flags": "Mga watawat lang",
+  "cons.style-hint": "Ipinapakita ng Mga watawat lang ang bawat con bilang watawat ng bansa nito. Ita-tap ng mga bisita ang watawat para makita kung aling con ito.",
+  "cons.style-full-saved": "Mga pangalan ng con na ang ipinapakita ng hanay na ito",
+  "cons.style-flags-saved": "Mga watawat na lang ang ipinapakita ng hanay na ito",
   "cons.picker-title": "Mga furcon mo",
   "cons.tabs-label": "Aling mga con",
   "cons.tab-upcoming": "Paparating",
@@ -1213,5 +1219,6 @@
   "home.step-3": "Hakbang 3",
   "error.attending_invalid": "Hindi ma-save ang listahang iyon ng mga con. I-reload ang pahina at subukan ulit.",
   "error.attending_too_many": "Hanggang {max} con lang ang puwede mong piliin.",
-  "error.furcons_unavailable": "Hindi pa naka-on ang mga furcon. Subukan ulit mamaya."
+  "error.furcons_unavailable": "Hindi pa naka-on ang mga furcon. Subukan ulit mamaya.",
+  "error.cons_minimal_unavailable": "Hindi pa naka-on ang Mga watawat lang. Subukan ulit mamaya."
 }

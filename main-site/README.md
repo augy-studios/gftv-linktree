@@ -299,7 +299,13 @@ and the daily run records that the migration is missing.
 Owners pick cons in the Profile tab of `/edit`: a list grouped by month with
 Upcoming, Been there and Picked tabs, a search (accents ignored) and a region
 filter. Picks save as they are made. Picking a cancelled, deferred or closed
-con asks first. Up to 60 cons per page. Flags are flag-icons 7.5.0 (MIT), in
+con asks first. Up to 60 cons per page. Under the list, each row can be set
+to **Names** (full pills) or **Flags only**: just each con's flag, in a round
+button whose label is the con's name, region and dates, and which opens the
+same sheet. A row of flags folds after 24 instead of 8. The choice is saved
+per row in `cons_minimal_coming` and `cons_minimal_attended` (migration 020);
+until 020 is run, pages show full pills and choosing answers
+`cons_minimal_unavailable`. Flags are flag-icons 7.5.0 (MIT), in
 `assets/flags/` (`tools/make-flags.mjs`); Taiwan has its own flag.
 
 The home page lists this week's cons from the Hello! tab, and its hero is a

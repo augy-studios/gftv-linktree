@@ -362,7 +362,8 @@ test('furcons: an owner picks cons and their page shows them in date order', asy
 
 test('furcons: before migration 019 is run, pages and the editor still load, without cons', async () => {
   fake.missing('gftvonelink_furcons');
-  fake.missingColumns('gftvonelink_pages', ['attending_furcons', 'show_attended']);
+  // 020 comes after 019, so its columns are missing too.
+  fake.missingColumns('gftvonelink_pages', ['attending_furcons', 'show_attended', 'cons_minimal_coming', 'cons_minimal_attended']);
   const owner = browser();
   await makePage(owner);
 
@@ -380,6 +381,7 @@ test('furcons: before migration 019 is run, pages and the editor still load, wit
   const visible = await browser().call(publicPage, { query: { slug: 'augy' } });
   assert.equal(visible.status, 200, visible.body);
   assert.deepEqual(visible.json.page.attending, []);
+  assert.deepEqual(visible.json.page.consMinimal, { coming: false, attended: false });
   assert.equal((await browser().call(render, { query: { slug: 'augy' } })).status, 200);
 
   const list = await browser().call(publicFurcons);
@@ -392,4 +394,44 @@ test('furcons: before migration 019 is run, pages and the editor still load, wit
   assert.equal(ran.status, 200);
   assert.equal(ran.json.ok, false);
   assert.match(ran.json.lastError, /019_furcons\.sql/);
+});
+
+test('furcons: each row can show as flags only, and pages load before migration 020 is run', async () => {
+  await runCron();
+  const owner = browser();
+  await makePage(owner);
+  const patas = furconId(2026, 'Patas');
+  assert.deepEqual((await owner.call(mePage, { method: 'PATCH', body: { attending: [patas] } })).json.page.attending.map((con) => con.id), [patas]);
+
+  const view = await owner.call(mePage);
+  assert.deepEqual(view.json.page.consMinimal, { coming: false, attended: false }, 'full pills to start with');
+
+  assert.equal((await owner.call(mePage, { method: 'PATCH', body: { consMinimal: true } })).json.error, 'bad_request');
+  assert.equal((await owner.call(mePage, { method: 'PATCH', body: { consMinimal: [true] } })).json.error, 'bad_request');
+
+  const coming = await owner.call(mePage, { method: 'PATCH', body: { consMinimal: { coming: true } } });
+  assert.equal(coming.status, 200, coming.body);
+  assert.deepEqual(coming.json.page.consMinimal, { coming: true, attended: false });
+  const both = await owner.call(mePage, { method: 'PATCH', body: { consMinimal: { attended: true } } });
+  assert.deepEqual(both.json.page.consMinimal, { coming: true, attended: true }, 'each row on its own');
+  assert.equal(fake.table('gftvonelink_pages')[0].cons_minimal_coming, true);
+
+  const visible = await browser().call(publicPage, { query: { slug: 'augy' } });
+  assert.deepEqual(visible.json.page.consMinimal, { coming: true, attended: true });
+  const back = await owner.call(mePage, { method: 'PATCH', body: { consMinimal: { coming: false } } });
+  assert.deepEqual(back.json.page.consMinimal, { coming: false, attended: true });
+
+  // 019 run, 020 not: the cons still show, as full pills, and the choice says why it cannot save.
+  fake.missingColumns('gftvonelink_pages', ['cons_minimal_coming', 'cons_minimal_attended']);
+  const before = await browser().call(publicPage, { query: { slug: 'augy' } });
+  assert.equal(before.status, 200, before.body);
+  assert.deepEqual(before.json.page.attending.map((con) => con.id), [patas]);
+  assert.deepEqual(before.json.page.consMinimal, { coming: false, attended: false });
+  const editor = await owner.call(mePage);
+  assert.equal(editor.status, 200, editor.body);
+  assert.deepEqual(editor.json.page.attending.map((con) => con.id), [patas]);
+  const refused = await owner.call(mePage, { method: 'PATCH', body: { consMinimal: { coming: true } } });
+  assert.equal(refused.status, 503);
+  assert.equal(refused.json.error, 'cons_minimal_unavailable');
+  assert.equal((await owner.call(mePage, { method: 'PATCH', body: { showAttended: false } })).status, 200, 'the 019 settings still save');
 });

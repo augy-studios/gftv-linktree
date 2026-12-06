@@ -1,5 +1,5 @@
 // GET   /api/me/page   the signed-in owner's page, links and security summary
-// PATCH /api/me/page   { displayName?, bio?, redirectUrl?, attending?, showAttended? }
+// PATCH /api/me/page   { displayName?, bio?, redirectUrl?, attending?, showAttended?, consMinimal? }
 //
 // redirectUrl turns the page into a redirect: visitors are sent on to that one
 // address instead of seeing the links, which are kept for when it is turned
@@ -8,7 +8,8 @@
 // attending is the whole list of cons the owner picked (ids from
 // /api/public/furcons, up to MAX_ATTENDING); ids that are not a saved con are
 // dropped. showAttended says whether the page also shows the ones that are
-// over (migration 019).
+// over (migration 019). consMinimal is { coming?, attended? }: which rows show
+// as flags only (migration 020).
 
 import { route, guard, readJson, ok, fail } from '../_lib/http.js';
 import { database, TABLES } from '../_lib/supabase.js';
@@ -104,10 +105,25 @@ export default route('me/page', async (request, response) => {
     if (body.showAttended !== undefined) {
       fields.show_attended = body.showAttended === true;
     }
+    if (body.consMinimal !== undefined) {
+      const minimal = body.consMinimal;
+      if (!minimal || typeof minimal !== 'object' || Array.isArray(minimal)) {
+        return fail(response, 400, 'bad_request');
+      }
+      if (minimal.coming !== undefined) {
+        fields.cons_minimal_coming = minimal.coming === true;
+      }
+      if (minimal.attended !== undefined) {
+        fields.cons_minimal_attended = minimal.attended === true;
+      }
+    }
     if (Object.keys(fields).length > 0) {
       const { error } = await database().from(TABLES.pages).update(fields).eq('id', owner.page.id);
-      // Only the furcon fields can be missing: migration 019 not run yet.
+      // Only the furcon fields can be missing: migration 019 or 020 not run yet.
       if (missingSchema(error)) {
+        if (fields.attending_furcons === undefined && fields.show_attended === undefined) {
+          return fail(response, 503, 'cons_minimal_unavailable');
+        }
         return fail(response, 503, 'furcons_unavailable');
       }
       if (error) {

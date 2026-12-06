@@ -1,5 +1,6 @@
 // The editor's furcons: the cons the owner picked, as pills they can remove,
-// the switch for the "I've attended" row, and the picker, a sheet modelled on
+// the switch for the "I've attended" row, names or flags only for each row,
+// and the picker, a sheet modelled on
 // a con app's con list: Upcoming, Past and Picked tabs, a search, region
 // chips, and the cons by month, each with its flag, dates and status.
 //
@@ -63,6 +64,52 @@ export function renderConsBox() {
   }));
   byId('consEmpty').hidden = cons.length > 0;
   byId('consAttendedToggle').checked = page.showAttended !== false;
+  let minimal = { coming: false, attended: false };
+  if (page.consMinimal && typeof page.consMinimal === 'object') {
+    minimal = page.consMinimal;
+  }
+  markStyle('consStyleComing', minimal.coming === true);
+  markStyle('consStyleAttended', minimal.attended === true);
+  // Nothing to style while the "I've attended" row is hidden.
+  byId('consStyleAttendedRow').hidden = page.showAttended === false;
+}
+
+function markStyle(groupId, minimal) {
+  for (const button of byId(groupId).querySelectorAll('[data-minimal]')) {
+    button.setAttribute('aria-pressed', String((button.dataset.minimal === 'true') === minimal));
+  }
+}
+
+// Names or flags only, for one row; saves at once.
+async function chooseStyle(event) {
+  const button = event.target.closest('[data-minimal]');
+  if (!button || button.getAttribute('aria-pressed') === 'true') {
+    return;
+  }
+  const group = event.currentTarget;
+  const minimal = button.dataset.minimal === 'true';
+  const buttons = group.querySelectorAll('[data-minimal]');
+  byId('consError').textContent = '';
+  markStyle(group.id, minimal);
+  for (const each of buttons) {
+    each.disabled = true;
+  }
+  try {
+    await save({ consMinimal: { [group.dataset.row]: minimal } });
+    let message = 'cons.style-full-saved';
+    if (minimal) {
+      message = 'cons.style-flags-saved';
+    }
+    toast(translate(message));
+  } catch (error) {
+    markStyle(group.id, !minimal);
+    byId('consError').textContent = errorText(error);
+  } finally {
+    for (const each of buttons) {
+      each.disabled = false;
+    }
+    button.focus();
+  }
 }
 
 async function save(body) {
@@ -440,6 +487,8 @@ export function startConsBox(pageGetter, pageSetter) {
   setPage = pageSetter;
 
   byId('consOpen').addEventListener('click', openPicker);
+  byId('consStyleComing').addEventListener('click', chooseStyle);
+  byId('consStyleAttended').addEventListener('click', chooseStyle);
 
   byId('consAttendedToggle').addEventListener('change', async (event) => {
     const input = event.target;

@@ -9,17 +9,13 @@ import { ownerRenameState } from './slug-changes.js';
 import { ownerPage, ownerLinkCap, ownerCapRequest } from './serialize.js';
 import { furconsById } from './furcons.js';
 import { missingSchema } from './link-cap.js';
+import { readPageColumns } from './page-columns.js';
 
 const PAGE_COLUMNS = 'id, slug, display_name, bio, avatar_path, totp_secret, telegram_chat_id, telegram_username, created_at, redirect_url, last_sign_in_at, needs_review, reviewed_at, quarantined_at, team_verified_at, team_role';
-// From migration 019. Until it is run, the editor loads without them.
-const FURCON_COLUMNS = 'attending_furcons, show_attended';
 
-async function readPage(pageId) {
-  const first = await database().from(TABLES.pages).select(`${PAGE_COLUMNS}, ${FURCON_COLUMNS}`).eq('id', pageId).single();
-  if (!missingSchema(first.error)) {
-    return first;
-  }
-  return database().from(TABLES.pages).select(PAGE_COLUMNS).eq('id', pageId).single();
+// With the furcon columns (019, 020) where they are there yet.
+function readPage(pageId) {
+  return readPageColumns(PAGE_COLUMNS, (columns) => database().from(TABLES.pages).select(columns).eq('id', pageId).single());
 }
 
 // The cons the page picked; none while the furcon table is missing (019).

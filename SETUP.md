@@ -56,6 +56,11 @@ In the Supabase project that already holds the `gftvhello_` tables, open
   not switched on yet, and the Furcons tab in `/admin` names this file. The
   list fills at the next daily run (02:00 Singapore time), or straight away
   when an admin presses **Refetch now** in the Furcons tab of `/admin`
+- `020_furcon_minimal.sql`: whether each row of a page's cons ("I'll be
+  attending", "I've attended") shows as flags only. Run it after 019. Safe to
+  deploy before running it: until it is run, every page shows its cons as
+  full pills, and the editor's "Flags only" choice says it is not switched
+  on yet
 
 **Check:** in **Table Editor** you see the `gftvonelink_` tables, each marked
 **RLS enabled**.

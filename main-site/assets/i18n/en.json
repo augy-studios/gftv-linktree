@@ -1163,6 +1163,12 @@
   "cons.editor-empty": "No cons yet. Add the ones you're going to, or have been to.",
   "cons.show-attended": "Show cons I've attended",
   "cons.show-attended-hint": "Cons that are over move to an \"I've attended\" row.",
+  "cons.style-title": "How each row looks",
+  "cons.style-full": "Names",
+  "cons.style-flags": "Flags only",
+  "cons.style-hint": "Flags only shows each con as its country's flag. Visitors tap a flag to see which con it is.",
+  "cons.style-full-saved": "This row now shows con names",
+  "cons.style-flags-saved": "This row now shows flags only",
   "cons.picker-title": "Your furcons",
   "cons.tabs-label": "Which cons",
   "cons.tab-upcoming": "Upcoming",
@@ -1243,5 +1249,6 @@
   "home.step-3": "Step 3",
   "error.attending_invalid": "That list of cons couldn't be saved. Reload the page and try again.",
   "error.attending_too_many": "You can pick up to {max} cons.",
-  "error.furcons_unavailable": "Furcons aren't switched on yet. Try again later."
+  "error.furcons_unavailable": "Furcons aren't switched on yet. Try again later.",
+  "error.cons_minimal_unavailable": "Flags only isn't switched on yet. Try again later."
 }

@@ -1162,6 +1162,12 @@
   "cons.editor-empty": "Belum ada konvensyen. Tambah yang akan anda hadiri, atau yang pernah anda hadiri.",
   "cons.show-attended": "Tunjukkan konvensyen yang pernah saya hadiri",
   "cons.show-attended-hint": "Konvensyen yang sudah tamat beralih ke baris \"Saya pernah hadir\".",
+  "cons.style-title": "Rupa setiap baris",
+  "cons.style-full": "Nama",
+  "cons.style-flags": "Bendera sahaja",
+  "cons.style-hint": "Bendera sahaja menunjukkan setiap konvensyen sebagai bendera negaranya. Pelawat ketik bendera untuk melihat konvensyen mana.",
+  "cons.style-full-saved": "Baris ini kini menunjukkan nama konvensyen",
+  "cons.style-flags-saved": "Baris ini kini menunjukkan bendera sahaja",
   "cons.picker-title": "Konvensyen anda",
   "cons.tabs-label": "Konvensyen yang mana",
   "cons.tab-upcoming": "Akan datang",
@@ -1242,5 +1248,6 @@
   "home.step-3": "Langkah 3",
   "error.attending_invalid": "Senarai konvensyen itu tidak dapat disimpan. Muat semula halaman dan cuba lagi.",
   "error.attending_too_many": "Anda boleh memilih sehingga {max} konvensyen.",
-  "error.furcons_unavailable": "Konvensyen furry belum diaktifkan. Cuba lagi kemudian."
+  "error.furcons_unavailable": "Konvensyen furry belum diaktifkan. Cuba lagi kemudian.",
+  "error.cons_minimal_unavailable": "Bendera sahaja belum diaktifkan. Cuba lagi kemudian."
 }

@@ -1152,6 +1152,12 @@
   "cons.editor-empty": "还没有兽聚。添加你将参加或去过的兽聚吧。",
   "cons.show-attended": "显示我参加过的兽聚",
   "cons.show-attended-hint": "已结束的兽聚会移到“我参加过”一栏。",
+  "cons.style-title": "每一栏的显示方式",
+  "cons.style-full": "名称",
+  "cons.style-flags": "仅国旗",
+  "cons.style-hint": "“仅国旗”只显示每个兽聚所在国家的国旗。访客点按国旗即可查看是哪个兽聚。",
+  "cons.style-full-saved": "这一栏现在显示兽聚名称",
+  "cons.style-flags-saved": "这一栏现在只显示国旗",
   "cons.picker-title": "你的兽聚",
   "cons.tabs-label": "哪些兽聚",
   "cons.tab-upcoming": "即将举办",
@@ -1224,5 +1230,6 @@
   "home.step-3": "第 3 步",
   "error.attending_invalid": "无法保存这份兽聚列表。请重新加载页面后再试。",
   "error.attending_too_many": "你最多可以选择 {max} 个兽聚。",
-  "error.furcons_unavailable": "兽聚功能尚未开启。请稍后再试。"
+  "error.furcons_unavailable": "兽聚功能尚未开启。请稍后再试。",
+  "error.cons_minimal_unavailable": "“仅国旗”尚未开启。请稍后再试。"
 }

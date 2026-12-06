@@ -158,7 +158,7 @@ test('links: only http(s), owner order, public view is minimal', async () => {
 
   const pub = await b.call(publicPage, { query: { slug: 'augy' } });
   assert.deepEqual(pub.json.page.links.map((l) => l.title), ['Second', 'First']);
-  assert.deepEqual(Object.keys(pub.json.page).sort(), ['attending', 'avatarUrl', 'bio', 'displayName', 'links', 'redirectUrl', 'showAttended', 'slug', 'team']);
+  assert.deepEqual(Object.keys(pub.json.page).sort(), ['attending', 'avatarUrl', 'bio', 'consMinimal', 'displayName', 'links', 'redirectUrl', 'showAttended', 'slug', 'team']);
   assert.equal(pub.json.page.redirectUrl, null);
   assert.deepEqual(Object.keys(pub.json.page.links[0]).sort(), ['icon', 'id', 'title', 'url']);
   assert.deepEqual(leaks(pub.json), []);

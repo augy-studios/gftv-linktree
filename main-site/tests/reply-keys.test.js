@@ -60,7 +60,7 @@ function keysOf(value) {
 // ---------------------------------------------------------------------------
 
 const PUBLIC_LINK = ['icon', 'id', 'title', 'url'];
-const PUBLIC_PAGE = ['attending', 'avatarUrl', 'bio', 'displayName', 'links', 'redirectUrl', 'showAttended', 'slug', 'team'];
+const PUBLIC_PAGE = ['attending', 'avatarUrl', 'bio', 'consMinimal', 'displayName', 'links', 'redirectUrl', 'showAttended', 'slug', 'team'];
 const TEAM = ['role', 'verifiedAt'];
 const TEAM_MEMBER = ['avatarUrl', 'displayName', 'role', 'slug', 'verifiedAt'];
 const PUBLIC_TESTIMONIAL = ['author', 'pageSlug', 'quote'];
@@ -70,7 +70,7 @@ const OWNER_PASSKEY = ['createdAt', 'id', 'label', 'lastUsedAt'];
 const OWNER_LINK_CAP = ['custom', 'limit', 'used'];
 const OWNER_CAP_REQUEST = ['granted', 'note', 'reason', 'requested', 'reviewedAt', 'sentAt', 'status'];
 const OWNER_PAGE = [
-  'attending', 'avatarUrl', 'awaitingReview', 'bio', 'createdAt', 'displayName', 'dormantFrom', 'lastSignInAt', 'linkCap',
+  'attending', 'avatarUrl', 'awaitingReview', 'bio', 'consMinimal', 'createdAt', 'displayName', 'dormantFrom', 'lastSignInAt', 'linkCap',
   'linkCapRequest', 'links', 'quarantined', 'redirectUrl', 'rename', 'security', 'showAttended', 'slug', 'team',
 ];
 const OWNER_SECURITY = ['backupCodesLeft', 'passkeys', 'telegram', 'telegramAvailable', 'totp'];
