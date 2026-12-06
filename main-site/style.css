@@ -2036,6 +2036,8 @@ button.stat:hover { background: var(--surface-hover); transform: translateY(-2px
 .con-rows { display: grid; gap: 0.85rem; margin: 1rem auto 0.25rem; max-width: 34rem; }
 .con-row-label { margin-bottom: 0.45rem; font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.03em; color: var(--text-muted); }
 .con-pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.45rem; list-style: none; }
+/* A pill is never wider than the page: a long name wraps inside it. */
+.con-pills > li { min-width: 0; max-width: 100%; }
 .con-pill {
   display: inline-flex;
   align-items: center;
@@ -2044,7 +2046,8 @@ button.stat:hover { background: var(--surface-hover); transform: translateY(-2px
   min-height: 36px;
   padding: 0.3rem 0.8rem 0.3rem 0.35rem;
   border: 1px solid var(--con-border, var(--border));
-  border-radius: 999px;
+  /* Round ends on one line; a rounded box when the name wraps. */
+  border-radius: 18px;
   background: var(--con-bg, var(--surface-active));
   color: var(--con-text, var(--text));
   font-size: 0.875rem;
@@ -2060,7 +2063,7 @@ button.con-pill:focus-visible { outline: 2px solid var(--focus-ring); outline-of
 .con-flag.big { width: 32px; height: 32px; }
 .con-flag-none { display: inline-flex; align-items: center; justify-content: center; background: var(--surface-active); color: var(--text-muted); }
 .con-flag-none svg { width: 60%; height: 60%; }
-.con-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.con-name { min-width: 0; overflow-wrap: anywhere; }
 .con-when { flex: none; color: var(--con-muted, var(--text-muted)); font-size: 0.75rem; font-weight: 600; }
 .con-pill.past { opacity: 0.82; }
 .con-pill.past .con-flag { filter: saturate(0.6); }
