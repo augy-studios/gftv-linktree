@@ -218,6 +218,18 @@ Each of these is a real failure rather than a style preference.
   controlled by the *old* worker, the new one is still waiting, and the prompt
   reappears on the fresh page. Which looks, to a reader, exactly like a button
   that does not work.
+- **Promote the newest worker, not the one the page first saw.** Two deploys
+  close together leave an older worker waiting while a newer one installs (the
+  browser checks `sw.js` on every page load, often before the page's script
+  has registered, so that install's `updatefound` is already gone). Sending
+  `skip-waiting` to a worker captured when the page opened activates the older
+  one, and the page comes back on files that are already out of date, with no
+  bar for the newer one. On Reload, call `registration.update()`, wait for
+  `registration.installing` to finish, then message `registration.waiting` as
+  it is at that moment. On load, watch `registration.installing` as well as
+  listening for `updatefound`. OneLink's `js/update-bar.js` does this, and also
+  calls `update()` when the tab becomes visible again (at most every ten
+  minutes), since phones keep a page open for days.
 - **Guard the reload with a flag.** `controllerchange` can fire more than once,
   and a second `location.reload()` mid-navigation is a reload loop.
 - **Handle the worker that was already waiting.** Most readers meet an update

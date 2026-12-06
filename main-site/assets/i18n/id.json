@@ -23,6 +23,7 @@
   "update.label": "Perbarui",
   "update.ready": "Versi baru OneLink GFTV telah siap.",
   "update.reload": "Muat ulang",
+  "update.updating": "Memperbarui…",
   "update.later": "Nanti saja",
   "theme.title": "Tema",
   "theme.button": "Tema, saat ini {mode}",

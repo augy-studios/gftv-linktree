@@ -27,6 +27,7 @@
   "update.label": "Update",
   "update.ready": "A new version of OneLink GFTV is ready.",
   "update.reload": "Reload",
+  "update.updating": "Updating…",
   "update.later": "Not now",
 
   "theme.title": "Theme",
