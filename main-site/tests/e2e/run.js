@@ -1334,22 +1334,34 @@ try {
   assert.equal(await editorDesk.inputValue('#pageStatus'), 'review', 'the card sets the filter');
   await editorDesk.waitForSelector('#pageList:not([aria-busy]) .data-row');
   assert.match(await editorDesk.textContent('#pageList'), /\/waiting-fox.*Awaiting approval/);
-  assert.deepEqual(await rowButtons(editorDesk, '#pageList'), [['Approve', 'View page']]);
+  assert.deepEqual(await rowButtons(editorDesk, '#pageList'), [['Approve', 'View page', 'Analytics']]);
   await editorDesk.locator('#pageList').getByRole('button', { name: 'Approve' }).click();
   await waitForToast(editorDesk, 'Approved. /waiting-fox is live.');
   await waitForText(editorDesk, '#pageList', 'No pages match.');
   await editorDesk.selectOption('#pageStatus', 'quarantined');
   await editorDesk.waitForSelector('#pageList:not([aria-busy]) .data-row');
   assert.match(await editorDesk.textContent('#pageList'), /\/quiet-fox.*Quarantined: A second page from a banned connection/);
-  assert.deepEqual(await rowButtons(editorDesk, '#pageList'), [['Release', 'View page']]);
+  assert.deepEqual(await rowButtons(editorDesk, '#pageList'), [['Release', 'View page', 'Analytics']]);
   await editorDesk.locator('#pageList').getByRole('button', { name: 'Release' }).click();
   await waitForToast(editorDesk, 'Released. /quiet-fox is showing again.');
   await waitForText(editorDesk, '#pageList', 'No pages match.');
   await editorDesk.selectOption('#pageStatus', '');
   await editorDesk.waitForFunction(() => document.querySelectorAll('#pageList .data-row').length === 5);
   for (const buttons of await rowButtons(editorDesk, '#pageList')) {
-    assert.deepEqual(buttons, ['View page'], 'editors cannot take pages down');
+    assert.deepEqual(buttons, ['View page', 'Analytics'], 'editors cannot take pages down');
   }
+  // Analytics on a row opens that page in the Analytics tab; All pages goes
+  // back to the ranking there.
+  await editorDesk.locator('#pageList .data-row', { hasText: '/rando' }).getByRole('button', { name: 'Analytics' }).click();
+  await editorDesk.waitForSelector('#apanel-analytics:not([hidden]) #analyticsDetail:not([hidden]) #analyticsTiles:not([aria-busy]) .stat-tile');
+  assert.equal(await editorDesk.getAttribute('#atab-analytics', 'aria-selected'), 'true');
+  assert.equal(await editorDesk.textContent('#analyticsPageHead h2'), '/rando');
+  assert.match(await editorDesk.textContent('#analyticsLinks'), /VK/);
+  assert.equal(await editorDesk.evaluate(() => document.activeElement.id), 'analyticsBack');
+  await editorDesk.click('#analyticsBack');
+  await editorDesk.waitForSelector('#analyticsRanking:not([hidden]) #analyticsList:not([aria-busy]) .data-row');
+  await openAdminTab(editorDesk, 'pages');
+  await editorDesk.waitForFunction(() => document.querySelectorAll('#pageList .data-row').length === 5);
   await editorDesk.fill('#pageQuery', 'fox');
   await editorDesk.press('#pageQuery', 'Enter');
   await editorDesk.waitForFunction(() => document.querySelectorAll('#pageList .data-row').length === 4);
@@ -1369,7 +1381,7 @@ try {
   const approved = await openLocal(b, '/waiting-fox');
   await waitForText(approved, '#profile h1', 'waiting-fox');
   await approved.context().close();
-  passed('dashboard pages (editor): the Awaiting approval card lists the waiting page, approved and live; the quarantined page released; only View page on each page; search; no admin buttons in the page dialog');
+  passed('dashboard pages (editor): the Awaiting approval card lists the waiting page, approved and live; the quarantined page released; only View page and Analytics on each page, and Analytics opens that page in the Analytics tab; search; no admin buttons in the page dialog');
 
   // Links: search finds one; removing it needs a reason and shows it as
   // removed; restoring brings it back.
@@ -1509,7 +1521,7 @@ try {
   const adminPageButtons = await rowButtons(adminDesk, '#pageList');
   assert.equal(adminPageButtons.length, 5);
   for (const buttons of adminPageButtons) {
-    assert.deepEqual(buttons, ['View page', 'Take down']);
+    assert.deepEqual(buttons, ['View page', 'Analytics', 'Take down']);
   }
   await adminDesk.locator('#pageList .data-row', { hasText: '/rando' }).getByRole('button', { name: 'View page' }).click();
   await waitForText(adminDesk, '#pageModalTitle', '/rando');

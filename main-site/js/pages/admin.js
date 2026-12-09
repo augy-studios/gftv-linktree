@@ -608,6 +608,16 @@ function openAnalyticsPage(pageId) {
   byId('analyticsBack').focus();
 }
 
+// From another tab, such as a row in Pages: the Analytics tab, open on
+// one page, for the period last chosen there.
+function showPageAnalytics(pageId) {
+  analytics.pageId = pageId;
+  analytics.data = null;
+  analytics.openCharts = new Set();
+  selectTab(byId('atab-analytics'));
+  byId('analyticsBack').focus();
+}
+
 byId('analyticsBack').addEventListener('click', () => {
   analytics.pageId = null;
   analytics.data = null;
@@ -1188,7 +1198,7 @@ function pageRow(page) {
   ]);
   return createElement('li', { class: 'data-row' }, [
     info,
-    createElement('div', { class: 'row-actions' }, [approveAction(page, () => loaders.pages()), releaseAction(page, () => loaders.pages()), actionButton('admin.view-page', 'eye', () => openPage(page.id)), ...banActions(page, () => loaders.pages())].filter(Boolean)),
+    createElement('div', { class: 'row-actions' }, [approveAction(page, () => loaders.pages()), releaseAction(page, () => loaders.pages()), actionButton('admin.view-page', 'eye', () => openPage(page.id)), actionButton('admin.tab-analytics', 'activity', () => showPageAnalytics(page.id)), ...banActions(page, () => loaders.pages())].filter(Boolean)),
   ]);
 }
 
