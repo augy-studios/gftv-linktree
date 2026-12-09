@@ -1206,11 +1206,75 @@ try {
   await editorDesk.click('#staffCodeSubmit');
   await editorDesk.waitForSelector('#dashboard:not([hidden])');
   assert.equal(await editorDesk.textContent('#staffWho'), 'Signed in as ED, editor');
-  assert.deepEqual(await visibleTabs(editorDesk), ['overview', 'reports', 'pages', 'links', 'testimonials', 'caps', 'account']);
+  assert.deepEqual(await visibleTabs(editorDesk), ['overview', 'analytics', 'reports', 'pages', 'links', 'testimonials', 'caps', 'account']);
   await editorDesk.click('#atab-pages');
   await editorDesk.press('#atab-pages', 'ArrowRight');
   assert.equal(await editorDesk.getAttribute('#atab-links', 'aria-selected'), 'true', 'the arrow keys skip the Team tab editors do not have');
-  passed('staff sign-in as an editor, with the password and an authenticator code: seven tabs, without Team, Block lists and Audit log, and the arrow keys skip those');
+  passed('staff sign-in as an editor, with the password and an authenticator code: eight tabs, without Team, Block lists and Audit log, and the arrow keys skip those');
+
+  // Analytics, for every staff member: each page ranked by visits for the
+  // period, the same numbers the API gives; Details opens one page with its
+  // chart, breakdowns and every link, each with its own daily chart.
+  await openAdminTab(editorDesk, 'analytics');
+  await editorDesk.waitForSelector('#analyticsList:not([aria-busy]) .data-row');
+  const ranking = await editorDesk.evaluate(async () => (await fetch('/api/admin/analytics?days=30')).json());
+  assert.equal(ranking.total, 5, 'every page, whatever its state');
+  assert.equal(await editorDesk.locator('#analyticsList .data-row').count(), 5);
+  const firstRow = editorDesk.locator('#analyticsList .data-row').first();
+  assert.match(await firstRow.textContent(), new RegExp(`1\\. /${ranking.pages[0].slug}`));
+  assert.equal((await firstRow.locator('.analytics-metric .value').first().textContent()).trim(), String(ranking.pages[0].visits));
+  assert.match(await editorDesk.textContent('#analyticsSummary'), /Last 30 days\s*5 pages/);
+  await editorDesk.screenshot({ path: shot('admin-analytics-ranking') });
+  await editorDesk.selectOption('#analyticsSort', 'slug');
+  await editorDesk.waitForFunction(() => {
+    const names = [...document.querySelectorAll('#analyticsList .data-row .text-link')].map((link) => link.textContent);
+    return names.length === 5 && names.join() === [...names].sort().join();
+  });
+  await editorDesk.fill('#analyticsQuery', 'augy');
+  await editorDesk.press('#analyticsQuery', 'Enter');
+  await editorDesk.waitForFunction(() => document.querySelectorAll('#analyticsList .data-row').length === 1);
+  await editorDesk.click('#analyticsPeriod [data-days="7"]');
+  await editorDesk.waitForFunction(() => document.querySelector('#analyticsSummary').textContent.startsWith('Last 7 days'));
+  // augy's page is augy-fox by now, after the rename checks above.
+  const augyStats = await editorDesk.evaluate(async () => {
+    const pages = await (await fetch('/api/admin/analytics?q=augy')).json();
+    return (await fetch(`/api/admin/analytics?page=${pages.pages[0].id}&days=7`)).json();
+  });
+  await editorDesk.locator('#analyticsList .data-row').first().getByRole('button', { name: 'Details' }).click();
+  await editorDesk.waitForSelector('#analyticsDetail:not([hidden]) #analyticsTiles:not([aria-busy]) .stat-tile');
+  assert.ok(await editorDesk.locator('#analyticsRanking').isHidden(), 'the ranking makes way for the page');
+  assert.equal(await editorDesk.textContent('#analyticsPageHead h2'), `/${augyStats.page.slug}`);
+  assert.equal((await editorDesk.textContent('#analyticsPageHead')).includes('null'), false, 'no stray null for a page without a display name');
+  assert.equal(await editorDesk.textContent('#analyticsTiles .stat-tile:first-child .value'), String(augyStats.totals.visits));
+  assert.equal(await editorDesk.textContent('#analyticsChartTitle'), 'Visits a day, last 7 days');
+  assert.equal(await editorDesk.locator('#analyticsChart svg.columns').count(), 1);
+  await editorDesk.click('#analyticsSeries [data-series="clicks"]');
+  await waitForText(editorDesk, '#analyticsChartTitle', 'Clicks a day, last 7 days');
+  assert.ok(await editorDesk.locator('#analyticsNoLinkDaily').isHidden(), 'the test database has per-link days');
+  const linkRows = editorDesk.locator('#analyticsLinks .data-row');
+  assert.equal(await linkRows.count(), augyStats.links.length);
+  assert.match(await linkRows.first().textContent(), /clicks? all time/);
+  const chartButton = linkRows.first().getByRole('button', { name: 'Daily clicks' });
+  await chartButton.click();
+  await linkRows.first().locator('.analytics-link-chart svg.columns').waitFor();
+  assert.equal(await linkRows.first().locator('.analytics-link-chart svg.columns').getAttribute('aria-label'), `Clicks a day on “${augyStats.links[0].title}”, last 7 days`);
+  await editorDesk.screenshot({ path: shot('admin-analytics-page'), fullPage: true });
+  await linkRows.first().getByRole('button', { name: 'Hide chart' }).click();
+  assert.ok(await linkRows.first().locator('.analytics-link-chart').isHidden());
+  await editorDesk.click('#analyticsPeriod [data-days="90"]');
+  await waitForText(editorDesk, '#analyticsChartTitle', 'Clicks a day, last 90 days');
+  await editorDesk.click('#analyticsBack');
+  await editorDesk.waitForSelector('#analyticsRanking:not([hidden]) #analyticsList:not([aria-busy]) .data-row');
+  assert.match(await editorDesk.textContent('#analyticsSummary'), /Last 90 days/);
+  await editorDesk.setViewportSize({ width: 420, height: 860 });
+  await editorDesk.locator('#analyticsList .data-row').first().getByRole('button', { name: 'Details' }).click();
+  await editorDesk.waitForSelector('#analyticsDetail:not([hidden]) #analyticsTiles:not([aria-busy]) .stat-tile');
+  await editorDesk.screenshot({ path: shot('admin-analytics-phone'), fullPage: true });
+  await editorDesk.click('#analyticsBack');
+  await editorDesk.setViewportSize({ width: 1200, height: 900 });
+  await editorDesk.fill('#analyticsQuery', '');
+  await editorDesk.selectOption('#analyticsSort', 'visits');
+  passed('dashboard analytics (editor): every page ranked with the API\'s numbers, sorted by name, searched and over 7 days; a page\'s tiles, visits and clicks charts and every link with its own daily chart; back to all pages; laid out on a phone');
 
   // Overview: what waits, from the pages, reports, testimonial and request
   // above; a card opens its tab.
@@ -1401,14 +1465,14 @@ try {
   await pageReady(adminDesk);
   await adminDesk.waitForSelector('#dashboard:not([hidden])');
   assert.equal(await adminDesk.textContent('#staffWho'), 'Signed in as BOSS, admin');
-  assert.deepEqual(await visibleTabs(adminDesk), ['overview', 'reports', 'pages', 'team', 'links', 'blocks', 'testimonials', 'caps', 'furcons', 'audit', 'account']);
+  assert.deepEqual(await visibleTabs(adminDesk), ['overview', 'analytics', 'reports', 'pages', 'team', 'links', 'blocks', 'testimonials', 'caps', 'furcons', 'audit', 'account']);
   await adminDesk.click('#atab-pages');
   await adminDesk.press('#atab-pages', 'ArrowRight');
   assert.equal(await adminDesk.getAttribute('#atab-team', 'aria-selected'), 'true', 'the arrow keys reach Team');
   await openAdminTab(adminDesk, 'overview');
   const settledCounts = { ...waitingCounts, 'Open reports': '0', 'Awaiting approval': '0', 'Quarantined': '0', 'Testimonials to approve': '0', 'Requests for more links': '0' };
   assert.deepEqual(await overviewCounts(adminDesk), settledCounts);
-  passed('dashboard as an admin: all eleven tabs, and the arrow keys reach Team; the overview shows nothing left waiting after the editor\'s work');
+  passed('dashboard as an admin: all twelve tabs, and the arrow keys reach Team; the overview shows nothing left waiting after the editor\'s work');
 
   // Furcons: never fetched yet in the test database, with the refetch button.
   await openAdminTab(adminDesk, 'furcons');

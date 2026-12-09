@@ -43,6 +43,7 @@ import meTestimonial from '../api/me/testimonial.js';
 import publicTurnstile from '../api/public/turnstile.js';
 import meLinkCap from '../api/me/link-cap.js';
 import adminLinkCaps from '../api/admin/link-caps.js';
+import adminAnalytics from '../api/admin/analytics.js';
 import publicTeam from '../api/public/team.js';
 import { notifyStaff, staffChatTargets } from '../api/_lib/telegram.js';
 
@@ -778,6 +779,79 @@ test('visits and clicks become insights, with nothing about the visitor', async 
   const stored = JSON.stringify(fake.table('gftvonelink_page_stats'));
   assert.equal(stored.includes('203.0.113'), false, 'no address is kept');
   assert.equal((await browser().call(meStats)).status, 401);
+});
+
+test('staff analytics: every page ranked, and one page with every link, by day', async () => {
+  const augy = browser();
+  await makePage(augy);
+  const rando = browser();
+  await makePage(rando, 'rando');
+  const augyLinks = [];
+  for (const [title, url] of [['Site', 'https://example.com'], ['Shop', 'https://example.org']]) {
+    augyLinks.push((await augy.call(meLinks, { method: 'POST', body: { title, url } })).json.links.at(-1));
+  }
+  const randoLink = (await rando.call(meLinks, { method: 'POST', body: { title: 'VK', url: 'https://vk.com/rando' } })).json.links[0];
+  const seen = (slugName, ip) => browser().call(visit, { method: 'POST', ip, body: { slug: slugName }, headers: { 'user-agent': 'Mozilla/5.0 (Windows NT 10.0)', 'x-vercel-ip-country': 'SG' } });
+  for (const ip of ['203.0.113.1', '203.0.113.2', '203.0.113.3']) {
+    await seen('augy', ip);
+  }
+  await seen('rando', '203.0.113.4');
+  const clicked = (id, ip) => browser().call(click, { method: 'POST', ip, body: { id } });
+  await clicked(augyLinks[0].id, '203.0.113.1');
+  await clicked(augyLinks[0].id, '203.0.113.2');
+  await clicked(augyLinks[1].id, '203.0.113.3');
+  await clicked(randoLink.id, '203.0.113.4');
+  await clicked(randoLink.id, '203.0.113.5');
+
+  assert.equal((await browser().call(adminAnalytics)).status, 401, 'staff only');
+  assert.equal((await augy.call(adminAnalytics)).status, 401, 'an owner is not staff');
+  const { secret } = await makeStaff({ username: 'ed', role: 'editor' });
+  const editor = browser();
+  await staffSignIn(editor, 'ed', secret);
+
+  const ranked = await editor.call(adminAnalytics, { query: { days: '7' } });
+  assert.equal(ranked.status, 200, ranked.body);
+  assert.equal(ranked.json.days, 7);
+  assert.equal(ranked.json.sort, 'visits');
+  assert.equal(ranked.json.total, 2);
+  assert.deepEqual(ranked.json.totals, { visits: 4, clicks: 5 });
+  assert.deepEqual(ranked.json.pages.map((p) => [p.slug, p.visits, p.clicks, p.links, p.status]), [['augy', 3, 3, 2, 'active'], ['rando', 1, 2, 1, 'active']]);
+  const byClicks = await editor.call(adminAnalytics, { query: { sort: 'rate' } });
+  assert.deepEqual(byClicks.json.pages.map((p) => p.slug), ['rando', 'augy'], 'two clicks a visit beats one');
+  const searched = await editor.call(adminAnalytics, { query: { q: 'RAN' } });
+  assert.deepEqual(searched.json.pages.map((p) => p.slug), ['rando']);
+  assert.deepEqual(searched.json.totals, { visits: 1, clicks: 2 });
+  assert.equal((await editor.call(adminAnalytics, { query: { days: '12', sort: 'nonsense' } })).json.days, 30, 'an unknown period is 30 days');
+
+  const augyPage = fake.table('gftvonelink_pages').find((p) => p.slug === 'augy');
+  const detail = await editor.call(adminAnalytics, { query: { page: augyPage.id, days: '90' } });
+  assert.equal(detail.status, 200, detail.body);
+  assert.equal(detail.json.days, 90);
+  assert.deepEqual(detail.json.page, { id: augyPage.id, slug: 'augy', displayName: '', status: 'active' });
+  assert.deepEqual(detail.json.totals, { visits: 3, clicks: 3 });
+  assert.equal(detail.json.daily.length, 90);
+  assert.deepEqual(detail.json.countries, [{ key: 'SG', hits: 3 }]);
+  assert.equal(detail.json.linkDaily, true);
+  assert.deepEqual(detail.json.links.map((l) => [l.title, l.clicks, l.clicksAllTime]), [['Site', 2, 2], ['Shop', 1, 1]]);
+  assert.equal(detail.json.links[0].daily.length, 90);
+  assert.equal(detail.json.links[0].daily.at(-1).clicks, 2, 'today\'s clicks on that link');
+  assert.equal(JSON.stringify(fake.table('gftvonelink_link_stats')).includes('203.0.113'), false, 'no address is kept');
+
+  assert.equal((await editor.call(adminAnalytics, { query: { page: 'nope' } })).status, 400);
+  const unknown = await editor.call(adminAnalytics, { query: { page: '00000000-0000-4000-8000-000000000000' } });
+  assert.equal(unknown.status, 404);
+  assert.equal(unknown.json.error, 'page_not_found');
+
+  // Before migration 021: no ranking, and a page shows each link's all-time
+  // total without days.
+  fake.missing('gftvonelink_link_stats');
+  const early = await editor.call(adminAnalytics);
+  assert.equal(early.status, 503);
+  assert.equal(early.json.error, 'analytics_unavailable');
+  const earlyDetail = await editor.call(adminAnalytics, { query: { page: augyPage.id } });
+  assert.equal(earlyDetail.status, 200, earlyDetail.body);
+  assert.equal(earlyDetail.json.linkDaily, false);
+  assert.deepEqual(earlyDetail.json.links.map((l) => [l.clicks, l.clicksAllTime]), [[0, 2], [0, 1]]);
 });
 
 test('staff block patterns: names, links, and slow patterns refused', async () => {

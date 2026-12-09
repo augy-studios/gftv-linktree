@@ -41,6 +41,7 @@ export const TABLES = Object.freeze({
   ipBans: 'gftvonelink_ip_bans',
   visitorBans: 'gftvonelink_visitor_bans',
   pageStats: 'gftvonelink_page_stats',
+  linkStats: 'gftvonelink_link_stats',
   testimonials: 'gftvonelink_testimonials',
   settings: 'gftvonelink_settings',
   furcons: 'gftvonelink_furcons',

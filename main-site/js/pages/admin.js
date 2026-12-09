@@ -8,6 +8,7 @@ import { icon, iconNode } from '../icons.js';
 import { passkeysSupported, createPasskey, usePasskey, passkeyErrorCode } from '../passkeys.js';
 import { fillAvatar } from '../avatar.js';
 import { openRegexMaker } from '../regex-maker.js';
+import { drawColumns, fillBarList, dayLabel, countryName } from '../insights.js';
 
 const byId = (id) => document.getElementById(id);
 let staff = null;
@@ -495,6 +496,321 @@ loaders.overview = async () => {
     }
   }
 };
+
+// ---------------------------------------------------------------------------
+// Analytics: every page ranked by its visits and clicks, and one page's
+// insights with every link's clicks
+// ---------------------------------------------------------------------------
+
+const analytics = { days: 30, offset: 0, series: 'visits', pageId: null, data: null, openCharts: new Set() };
+
+// Clicks per visit as a whole percentage, or a dash with no visits.
+function clickRate(visits, clicks) {
+  if (visits > 0) {
+    return `${Math.round((clicks / visits) * 100)}%`;
+  }
+  return '–';
+}
+
+function pluralText(key, value, extra = {}) {
+  return translate(key, { count: value, n: formatNumber(value), ...extra });
+}
+
+// One figure in a ranking row: the number over its label.
+function metric(value, label) {
+  return createElement('div', { class: 'analytics-metric' }, [
+    createElement('div', { class: 'value', text: value }),
+    createElement('div', { class: 'label', text: label }),
+  ]);
+}
+
+// The period buttons, and the All pages button while one page is open.
+function showAnalyticsPeriod() {
+  document.querySelectorAll('#analyticsPeriod [data-days]').forEach((button) => button.setAttribute('aria-pressed', String(Number(button.dataset.days) === analytics.days)));
+  byId('analyticsBack').hidden = !analytics.pageId;
+  byId('analyticsRanking').hidden = Boolean(analytics.pageId);
+  byId('analyticsDetail').hidden = !analytics.pageId;
+}
+
+// One page in the ranking: its place, address and name, state, links, and
+// its visits, clicks and clicks per visit for the period, with Details.
+function analyticsRow(page, place) {
+  let nameSuffix = '';
+  if (page.displayName) {
+    nameSuffix = ` · ${page.displayName}`;
+  }
+  const info = createElement('div', {}, [
+    createElement('div', { class: 'primary' }, [
+      createElement('span', { class: 'analytics-place', text: `${formatNumber(place)}.` }),
+      ' ',
+      createElement('a', { class: 'text-link', href: `/${page.slug}`, target: '_blank', rel: 'noopener noreferrer', text: `/${page.slug}` }),
+      nameSuffix,
+    ]),
+    createElement('div', { class: 'tags' }, [
+      statusBadge(page.status),
+      badge(pluralText('admin.link-count', page.links)),
+    ]),
+  ]);
+  const figures = createElement('div', { class: 'analytics-metrics' }, [
+    metric(formatNumber(page.visits), translate('stats.visits')),
+    metric(formatNumber(page.clicks), translate('stats.clicks')),
+    metric(clickRate(page.visits, page.clicks), translate('stats.click-rate')),
+  ]);
+  const actions = createElement('div', { class: 'row-actions' }, [actionButton('admin.analytics-details', 'activity', () => openAnalyticsPage(page.id))]);
+  return createElement('li', { class: 'data-row analytics-row' }, [info, figures, actions]);
+}
+
+// One page of the ranking, with the totals for every page the search matches.
+loaders.analytics = async (offset = analytics.offset) => {
+  showAnalyticsPeriod();
+  if (analytics.pageId) {
+    return loadAnalyticsPage();
+  }
+  analytics.offset = offset;
+  const list = byId('analyticsList');
+  const summary = byId('analyticsSummary');
+  loading(list);
+  try {
+    const term = byId('analyticsQuery').value.trim();
+    const parameters = new URLSearchParams({ days: String(analytics.days), sort: byId('analyticsSort').value, q: term, offset: String(offset) });
+    const data = await api(`/api/admin/analytics?${parameters}`);
+    summary.replaceChildren(
+      badge(translate('admin.analytics-period', { days: formatNumber(data.days) })),
+      badge(pluralText('admin.analytics-pages', data.total)),
+      badge(pluralText('admin.analytics-visits', data.totals.visits)),
+      badge(pluralText('admin.analytics-clicks', data.totals.clicks)),
+      badge(translate('admin.analytics-rate', { rate: clickRate(data.totals.visits, data.totals.clicks) })),
+    );
+    let emptyKey;
+    if (term) {
+      emptyKey = 'admin.analytics-empty-search';
+    } else {
+      emptyKey = 'admin.analytics-empty';
+    }
+    fill(list, data.pages.map((page, index) => analyticsRow(page, data.offset + index + 1)), emptyKey);
+    list.setAttribute('start', String(data.offset + 1));
+    pager(byId('analyticsPager'), data, loaders.analytics);
+  } catch (error) {
+    if (!guardSession(error)) {
+      summary.replaceChildren();
+      byId('analyticsPager').replaceChildren();
+      fill(list, [createElement('li', { class: 'callout danger', text: errorText(error) })], 'admin.analytics-empty');
+    }
+  }
+};
+
+function openAnalyticsPage(pageId) {
+  analytics.pageId = pageId;
+  analytics.data = null;
+  analytics.openCharts = new Set();
+  showAnalyticsPeriod();
+  loadAnalyticsPage();
+  byId('analyticsBack').focus();
+}
+
+byId('analyticsBack').addEventListener('click', () => {
+  analytics.pageId = null;
+  analytics.data = null;
+  loaders.analytics();
+  byId('atab-analytics').focus();
+});
+
+async function loadAnalyticsPage() {
+  const tiles = byId('analyticsTiles');
+  tiles.setAttribute('aria-busy', 'true');
+  if (!analytics.data) {
+    byId('analyticsPageHead').replaceChildren();
+    tiles.replaceChildren(...Array.from({ length: 4 }, () => createElement('div', { class: 'skeleton delayed stat-tile', 'aria-hidden': 'true' })));
+    byId('analyticsLinks').replaceChildren();
+  }
+  const pageId = analytics.pageId;
+  try {
+    const data = await api(`/api/admin/analytics?page=${encodeURIComponent(pageId)}&days=${analytics.days}`);
+    // A later click may have moved on to another page or back to the list.
+    if (analytics.pageId !== pageId) {
+      return;
+    }
+    analytics.data = data;
+    renderAnalyticsPage();
+  } catch (error) {
+    if (!guardSession(error)) {
+      toast(errorText(error));
+    }
+  } finally {
+    tiles.removeAttribute('aria-busy');
+  }
+}
+
+function analyticsTile(label, value, note = null) {
+  let noteElement = null;
+  if (note) {
+    noteElement = createElement('div', { class: 'note', text: note });
+  }
+  return createElement('div', { class: 'stat-tile' }, [
+    createElement('div', { class: 'value', text: value }),
+    createElement('div', { class: 'label', text: label }),
+    noteElement,
+  ]);
+}
+
+// One link of the open page: its title, address and state, its clicks in
+// the period and all time, its share of the page's clicks, and a button that
+// shows its own daily chart.
+function analyticsLinkRow(link, data) {
+  let stateTag;
+  if (link.removed) {
+    stateTag = badge(translate('admin.link-removed'), 'danger');
+  } else if (link.isActive) {
+    stateTag = badge(translate('admin.link-shown'), 'ok');
+  } else {
+    stateTag = badge(translate('admin.link-hidden'));
+  }
+  let shareTag = null;
+  if (data.totals.clicks > 0 && data.linkDaily) {
+    shareTag = badge(translate('admin.analytics-link-share', { share: `${Math.round((link.clicks / data.totals.clicks) * 100)}%` }));
+  }
+  let periodTag = null;
+  if (data.linkDaily) {
+    periodTag = badge(pluralText('admin.analytics-link-period', link.clicks, { days: formatNumber(data.days) }), 'ok');
+  }
+  const chart = createElement('div', { class: 'stats-chart analytics-link-chart', hidden: true });
+  const info = createElement('div', {}, [
+    createElement('div', { class: 'primary' }, [iconNode(link.icon), ' ', link.title]),
+    createElement('div', { class: 'secondary', text: link.url }),
+    createElement('div', { class: 'tags' }, [stateTag, periodTag, badge(pluralText('admin.analytics-link-all-time', link.clicksAllTime)), shareTag]),
+  ]);
+  const actions = createElement('div', { class: 'row-actions' });
+  if (data.linkDaily) {
+    const toggle = createElement('button', { class: 'btn btn-small', type: 'button', 'aria-expanded': 'false' });
+    const label = createElement('span');
+    toggle.append(iconNode('chart'), label);
+    const drawChart = (open) => {
+      chart.hidden = !open;
+      toggle.setAttribute('aria-expanded', String(open));
+      if (open) {
+        label.textContent = translate('admin.analytics-link-chart-hide');
+        analytics.openCharts.add(link.id);
+        const title = translate('admin.analytics-link-chart-title', { title: link.title, days: formatNumber(data.days) });
+        drawColumns(chart, link.daily.map((entry) => ({ day: entry.day, value: entry.clicks })), {
+          label: title,
+          caption: title,
+          describe: (point) => translate('stats.tip-clicks', { day: dayLabel(point.day, { weekday: 'short', day: 'numeric', month: 'short' }), count: point.value, n: formatNumber(point.value) }),
+        });
+      } else {
+        label.textContent = translate('admin.analytics-link-chart');
+        analytics.openCharts.delete(link.id);
+        chart.replaceChildren();
+      }
+    };
+    toggle.addEventListener('click', () => drawChart(chart.hidden));
+    actions.append(toggle);
+    // Drawn once the row is in the document, so the chart has its width.
+    requestAnimationFrame(() => drawChart(analytics.openCharts.has(link.id)));
+  }
+  const open = createElement('a', { class: 'btn btn-small btn-quiet', href: link.url, target: '_blank', rel: 'noopener noreferrer nofollow', 'aria-label': translate('admin.open-link') });
+  open.innerHTML = icon('external');
+  actions.append(open);
+  return createElement('li', { class: 'data-row analytics-link', 'data-link': link.id }, [info, actions, chart]);
+}
+
+// The open page: its head, the four tiles, the daily chart, where visitors
+// are and came from, their devices, and every link, most clicked first.
+function renderAnalyticsPage() {
+  document.querySelectorAll('#analyticsSeries [data-series]').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.series === analytics.series)));
+  const data = analytics.data;
+  if (!data) {
+    return;
+  }
+  let nameSuffix = null;
+  if (data.page.displayName) {
+    nameSuffix = createElement('span', { class: 'muted', text: data.page.displayName });
+  }
+  // replaceChildren would write a null as the text "null", so it goes.
+  byId('analyticsPageHead').replaceChildren(...[
+    createElement('h2', {}, [createElement('a', { class: 'text-link', href: `/${data.page.slug}`, target: '_blank', rel: 'noopener noreferrer', text: `/${data.page.slug}` })]),
+    nameSuffix,
+    statusBadge(data.page.status),
+  ].filter(Boolean));
+
+  const { totals } = data;
+  const topCountry = data.countries.find((country) => country.key !== 'XX');
+  const topSource = data.referrers.find((referrer) => referrer.key);
+  let topCountryName = '–';
+  if (topCountry) {
+    topCountryName = countryName(topCountry.key);
+  }
+  let topSourceNote = null;
+  if (topSource) {
+    topSourceNote = translate('stats.top-source', { site: topSource.key });
+  }
+  byId('analyticsTiles').replaceChildren(
+    analyticsTile(translate('stats.visits'), formatNumber(totals.visits)),
+    analyticsTile(translate('stats.clicks'), formatNumber(totals.clicks)),
+    analyticsTile(translate('stats.click-rate'), clickRate(totals.visits, totals.clicks), translate('stats.click-rate-note')),
+    analyticsTile(translate('stats.top-country'), topCountryName, topSourceNote),
+  );
+
+  const series = analytics.series;
+  const title = translate(`stats.chart-${series}`, { days: data.days });
+  byId('analyticsChartTitle').textContent = title;
+  drawColumns(byId('analyticsChart'), data.daily.map((entry) => ({ day: entry.day, value: entry[series] })), {
+    label: title,
+    caption: title,
+    describe: (point) => translate(`stats.tip-${series}`, { day: dayLabel(point.day, { weekday: 'short', day: 'numeric', month: 'short' }), count: point.value, n: formatNumber(point.value) }),
+  });
+  fillBarList(byId('analyticsCountries'), data.countries.map((country) => ({ label: countryName(country.key), value: country.hits })), translate('stats.none'));
+  fillBarList(byId('analyticsReferrers'), data.referrers.map((referrer) => {
+    let label = referrer.key;
+    if (!label) {
+      label = translate('stats.direct');
+    }
+    return { label, value: referrer.hits };
+  }), translate('stats.none'));
+  fillBarList(byId('analyticsDevices'), data.devices.map((device) => ({ label: translate(`stats.device-${device.key}`), value: device.hits })), translate('stats.none'));
+
+  byId('analyticsNoLinkDaily').hidden = data.linkDaily;
+  const links = [...data.links].sort((first, second) => {
+    const byPeriod = second.clicks - first.clicks;
+    if (byPeriod) {
+      return byPeriod;
+    }
+    return second.clicksAllTime - first.clicksAllTime;
+  });
+  fill(byId('analyticsLinks'), links.map((link) => analyticsLinkRow(link, data)), 'admin.analytics-no-links');
+}
+
+byId('analyticsSearch').addEventListener('submit', (event) => {
+  event.preventDefault();
+  loaders.analytics(0);
+});
+byId('analyticsSort').addEventListener('change', () => loaders.analytics(0));
+byId('analyticsPeriod').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-days]');
+  if (!button || Number(button.dataset.days) === analytics.days) {
+    return;
+  }
+  analytics.days = Number(button.dataset.days);
+  if (analytics.pageId) {
+    showAnalyticsPeriod();
+    loadAnalyticsPage();
+    return;
+  }
+  loaders.analytics(0);
+});
+byId('analyticsSeries').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-series]');
+  if (!button) {
+    return;
+  }
+  analytics.series = button.dataset.series;
+  renderAnalyticsPage();
+});
+// Columns are laid out for the chart's width, so a resize redraws them.
+new ResizeObserver(() => {
+  if (analytics.data && !byId('analyticsDetail').hidden) {
+    renderAnalyticsPage();
+  }
+}).observe(byId('analyticsChart'));
 
 // ---------------------------------------------------------------------------
 // Furcons (admins): when GFTV FURST was last read, and a button to read it now

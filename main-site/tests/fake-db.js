@@ -1,6 +1,6 @@
 // An in-memory stand-in for the supabase-js client, covering the query
 // builder calls the API makes, with the schema's unique constraints, foreign
-// key cascades and RPC functions from migrations/001 to 016. Enough to drive every
+// key cascades and RPC functions from migrations/001 to 021. Enough to drive every
 // route end to end in tests; not a general PostgREST.
 
 import { randomUUID } from 'node:crypto';
@@ -74,6 +74,10 @@ const FKS = {
   gftvonelink_sessions: [{ column: 'page_id', parent: 'gftvonelink_pages', onDelete: 'cascade' }],
   gftvonelink_telegram_links: [{ column: 'page_id', parent: 'gftvonelink_pages', onDelete: 'cascade' }],
   gftvonelink_page_stats: [{ column: 'page_id', parent: 'gftvonelink_pages', onDelete: 'cascade' }],
+  gftvonelink_link_stats: [
+    { column: 'link_id', parent: 'gftvonelink_links', onDelete: 'cascade' },
+    { column: 'page_id', parent: 'gftvonelink_pages', onDelete: 'cascade' },
+  ],
   gftvonelink_testimonials: [{ column: 'page_id', parent: 'gftvonelink_pages', onDelete: 'cascade' }],
   gftvonelink_link_cap_requests: [{ column: 'page_id', parent: 'gftvonelink_pages', onDelete: 'cascade' }],
   gftvonelink_slug_changes: [{ column: 'page_id', parent: 'gftvonelink_pages', onDelete: 'cascade' }],
@@ -345,6 +349,15 @@ export function createFakeDb() {
       if (!link || !page || page.status !== 'active' || !link.is_active || link.removed_at) return false;
       link.click_count += 1;
       statHit(page.id, 'clicks', '');
+      // Migration 021: the link's own daily total, unless a test pretends
+      // that migration has not been run.
+      if (!missing.has('gftvonelink_link_stats')) {
+        const day = new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10);
+        const t = table('gftvonelink_link_stats');
+        const row = t.find((r) => r.link_id === link.id && r.day === day);
+        if (row) row.hits += 1;
+        else t.push({ link_id: link.id, page_id: page.id, day, hits: 1 });
+      }
       return true;
     },
     gftvonelink_page_visit({ p_page_id, p_country, p_device, p_referrer }) {
@@ -385,6 +398,41 @@ export function createFakeDb() {
         devices,
         country: top('country', 'XX'),
         referrer: top('referrer', ''),
+      };
+    },
+    // Migration 021: every page the search matches, ranked over a period.
+    gftvonelink_page_analytics({ p_from, p_search, p_sort, p_offset, p_limit }) {
+      if (missing.has('gftvonelink_link_stats')) {
+        throw Object.assign(new Error('Could not find the function'), { code: 'PGRST202' });
+      }
+      const stats = table('gftvonelink_page_stats').filter((r) => r.day >= p_from);
+      const sum = (pageId, kind) => stats.filter((r) => r.page_id === pageId && r.kind === kind).reduce((n, r) => n + r.hits, 0);
+      const search = (p_search ?? '').toLowerCase();
+      const matched = table('gftvonelink_pages')
+        .filter((p) => !search || p.slug.toLowerCase().includes(search) || (p.display_name ?? '').toLowerCase().includes(search))
+        .map((p) => ({
+          id: p.id,
+          slug: p.slug,
+          display_name: p.display_name,
+          status: p.status,
+          links: table('gftvonelink_links').filter((l) => l.page_id === p.id && !l.removed_at).length,
+          visits: sum(p.id, 'visits'),
+          clicks: sum(p.id, 'clicks'),
+        }));
+      const rate = (r) => (r.visits > 0 ? r.clicks / r.visits : -1);
+      const by = {
+        visits: (a, b) => b.visits - a.visits,
+        clicks: (a, b) => b.clicks - a.clicks,
+        rate: (a, b) => rate(b) - rate(a) || b.visits - a.visits,
+        slug: () => 0,
+      }[p_sort] ?? ((a, b) => b.visits - a.visits);
+      const ranked = [...matched].sort((a, b) => by(a, b) || (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0));
+      const from = Math.max(p_offset, 0);
+      return {
+        total: matched.length,
+        visits: matched.reduce((n, r) => n + r.visits, 0),
+        clicks: matched.reduce((n, r) => n + r.clicks, 0),
+        pages: ranked.slice(from, from + Math.min(Math.max(p_limit, 1), 100)),
       };
     },
     gftvonelink_reorder_links({ p_page_id, p_ids }) {
@@ -428,7 +476,12 @@ export function createFakeDb() {
     from: (name) => new Query(name),
     rpc: async (name, args) => {
       if (!rpcs[name]) return { data: null, error: { message: `no rpc ${name}` } };
-      return { data: rpcs[name](args), error: null };
+      try {
+        return { data: rpcs[name](args), error: null };
+      } catch (cause) {
+        if (cause.code) return { data: null, error: { message: cause.message, code: cause.code } };
+        throw cause;
+      }
     },
   };
 }

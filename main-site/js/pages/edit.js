@@ -12,7 +12,7 @@ import { showCodes } from '../codes.js';
 import { passkeysSupported, createPasskey, passkeyErrorCode } from '../passkeys.js';
 import { fillAvatar } from '../avatar.js';
 import { editAvatar } from '../avatar-composer.js';
-import { drawColumns, fillBarList, dayLabel } from '../insights.js';
+import { drawColumns, fillBarList, dayLabel, countryName } from '../insights.js';
 import { wireSlugCheck, normaliseSlugInput } from '../slug-check.js';
 import { setEmailUi } from '../email-ui.js';
 import { startEmailBox } from '../email-account.js';
@@ -1323,21 +1323,6 @@ async function loadStats() {
     toast(errorText(error));
   } finally {
     tiles.removeAttribute('aria-busy');
-  }
-}
-
-function countryName(code) {
-  if (code === 'XX') {
-    return translate('stats.unknown');
-  }
-  try {
-    const name = new Intl.DisplayNames([getLocale()], { type: 'region' }).of(code);
-    if (name) {
-      return name;
-    }
-    return code;
-  } catch {
-    return code;
   }
 }
 

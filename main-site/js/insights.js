@@ -8,7 +8,7 @@
 // tokens in style.css, so the chart follows the light, dark and colour
 // themes like the rest of the page.
 
-import { getLocale } from '../assets/i18n/i18n.js';
+import { t as translate, getLocale } from '../assets/i18n/i18n.js';
 import { createElement } from './ui.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -38,6 +38,23 @@ function niceMax(max) {
 function columnPath(left, top, width, height, radius) {
   const cornerRadius = Math.min(radius, width / 2, height);
   return `M${left},${top + height}V${top + cornerRadius}Q${left},${top} ${left + cornerRadius},${top}H${left + width - cornerRadius}Q${left + width},${top} ${left + width},${top + cornerRadius}V${top + height}Z`;
+}
+
+// A country's name in the reader's language, from its two-letter code; XX
+// is a visitor whose country was not known.
+export function countryName(code) {
+  if (code === 'XX') {
+    return translate('stats.unknown');
+  }
+  try {
+    const name = new Intl.DisplayNames([getLocale()], { type: 'region' }).of(code);
+    if (name) {
+      return name;
+    }
+    return code;
+  } catch {
+    return code;
+  }
 }
 
 export function dayLabel(day, options = { day: 'numeric', month: 'short' }) {

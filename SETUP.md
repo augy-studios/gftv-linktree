@@ -61,6 +61,11 @@ In the Supabase project that already holds the `gftvhello_` tables, open
   deploy before running it: until it is run, every page shows its cons as
   full pills, and the editor's "Flags only" choice says it is not switched
   on yet
+- `021_link_stats_analytics.sql`: daily click totals per link, and the
+  ranking behind the Analytics tab in `/admin`. Safe to deploy before running
+  it: until it is run, the tab says to run this file instead of ranking pages,
+  and a page's details show each link's all-time clicks without days. Links
+  count by day from the moment it is run
 
 **Check:** in **Table Editor** you see the `gftvonelink_` tables, each marked
 **RLS enabled**.
