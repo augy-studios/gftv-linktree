@@ -1686,6 +1686,8 @@ main.home { max-width: none; padding: 0; align-items: stretch; }
 .badge.danger { background: var(--callout-danger-bg); color: var(--danger); border-color: transparent; }
 .badge.ok { background: var(--callout-ok-bg); color: var(--ok); border-color: transparent; }
 .badge.warn { background: var(--callout-warn-bg); color: var(--warn); border-color: transparent; }
+/* A badge with long free text, such as a team role, wraps inside its row. */
+.badge.wrap { white-space: normal; overflow-wrap: anywhere; max-width: 100%; border-radius: 0.75rem; }
 
 /* On/off switch built on a checkbox, so it keeps native semantics. */
 .switch { position: relative; display: inline-flex; width: 44px; height: 26px; flex: none; }

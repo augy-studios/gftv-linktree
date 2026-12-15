@@ -281,7 +281,8 @@ function pageBadges(page) {
     } else {
       teamLabel = translate('team.label');
     }
-    teamTag = badge(teamLabel, 'ok');
+    // The role is free text up to 40 characters, so this one may wrap.
+    teamTag = badge(teamLabel, 'ok wrap');
   }
   return [
     statusBadge(page.status),
