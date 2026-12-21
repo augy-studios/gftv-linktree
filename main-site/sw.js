@@ -24,7 +24,7 @@
 // visitor's saved pages. A page that has been taken down or deleted is
 // dropped from the saved copies the next time it is fetched.
 
-const VERSION = '2026-12-15.1';
+const VERSION = '2026-12-21.1';
 const PREFIX = 'gftv-onelink-';
 const CACHE = PREFIX + VERSION;
 const SAVED_PAGES = 'onelink-saved-pages-v1';
@@ -115,6 +115,7 @@ const PRECACHE = [
   '/js/email-sign-in.js',
   '/js/furcons.js',
   '/js/furcon-picker.js',
+  '/js/con-search.js',
   '/js/home-scene.js',
   '/js/pages/home.js',
   '/js/pages/register.js',

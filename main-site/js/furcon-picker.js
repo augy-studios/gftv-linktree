@@ -12,6 +12,7 @@ import { t as translate, getLocale } from '../assets/i18n/i18n.js';
 import { api } from './api.js';
 import { openModal, closeModal, createElement, errorText, toast } from './ui.js';
 import { iconNode, hydrateIcons } from './icons.js';
+import { makeQuery, conMatches, conRank } from './con-search.js';
 import { conDates, conEnded, conPill, conSummary, conMark, continentOf, isOnline, statusKey, statusLabel, todayLocal, WARN_STATUSES } from './furcons.js';
 
 const MAX_PICKED = 60;
@@ -33,7 +34,8 @@ let saving = false;
 let saveAgain = false;
 let tab = 'upcoming';
 let region = 'all';
-let query = '';
+// The search's words (con-search.js makeQuery), or null when there is none.
+let query = null;
 let shown = ROWS_AT_ONCE;
 let warnFor = null;
 
@@ -190,16 +192,9 @@ function loadCatalogue() {
 
 // --- searching -------------------------------------------------------------------
 
-// Lower case, no accents, so "Fluufff" finds Flüüfff.
-function folded(text) {
-  return String(text).normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
-}
-
+// By name, region or year, words in any order, or initials (con-search.js).
 function matchesQuery(con) {
-  if (!query) {
-    return true;
-  }
-  return folded(`${con.name} ${con.region} ${con.year}`).includes(query);
+  return conMatches(con, query);
 }
 
 function matchesRegion(con) {
@@ -317,7 +312,17 @@ function renderList() {
     return;
   }
   list.removeAttribute('aria-busy');
-  const cons = inTab(tab).filter(matchesRegion).filter(matchesQuery);
+  let cons = inTab(tab).filter(matchesRegion).filter(matchesQuery);
+  // The cons whose initials match the search come first, under their own
+  // heading, so "AC" puts Anthrocon above ZodiaCon; the rest by month.
+  let best = 0;
+  if (query) {
+    const top = cons.filter((con) => conRank(con, query) === 0);
+    if (top.length > 0 && top.length < cons.length) {
+      cons = top.concat(cons.filter((con) => conRank(con, query) !== 0));
+      best = top.length;
+    }
+  }
   let count = translate('cons.count', { count: cons.length });
   // A search that finds nothing here may find something on the other tab.
   if (query && tab !== 'picked') {
@@ -345,14 +350,17 @@ function renderList() {
 
   const nodes = [];
   let group = null;
-  for (const con of cons.slice(0, shown)) {
-    const next = groupOf(con);
+  cons.slice(0, shown).forEach((con, index) => {
+    let next = groupOf(con);
+    if (index < best) {
+      next = { key: 'initials', label: translate('cons.group-initials') };
+    }
     if (!group || group.key !== next.key) {
       group = next;
       nodes.push(createElement('h3', { class: 'con-month', text: next.label }));
     }
     nodes.push(optionRow(con));
-  }
+  });
   if (cons.length > shown) {
     const more = createElement('button', { class: 'btn btn-small con-show-more', type: 'button', text: translate('cons.show-more', { count: cons.length - shown }) });
     more.addEventListener('click', () => {
@@ -473,7 +481,7 @@ async function openPicker() {
   picked = new Set(page.attending.map((con) => con.id));
   tab = 'upcoming';
   region = 'all';
-  query = '';
+  query = null;
   shown = ROWS_AT_ONCE;
   byId('consSearch').value = '';
   setSaveState(null);
@@ -567,7 +575,7 @@ export function startConsBox(pageGetter, pageSetter) {
   byId('consSearch').addEventListener('input', () => {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => {
-      query = folded(byId('consSearch').value.trim());
+      query = makeQuery(byId('consSearch').value);
       shown = ROWS_AT_ONCE;
       renderList();
     }, 120);
