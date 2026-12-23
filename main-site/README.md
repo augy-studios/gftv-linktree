@@ -4,6 +4,16 @@ The Vercel project for OneLink GFTV. Static HTML, CSS and ES modules with no
 build step, plus Node serverless functions under `api/`. Setup is in the
 [project README](../README.md).
 
+## Liquid glass
+
+The header, the toast and the dialogs are liquid glass, to
+[`docs/liquid-glass-spec.md`](../docs/liquid-glass-spec.md): they bend the page
+behind them in Chromium, and are frosted with lit edges elsewhere. Cards and
+link buttons are content, so they stay plain. `js/glass-page.js` and
+`css/liquid-glass.css` are copied from the spec unchanged; `js/glass.js` says
+what is glass here. The theme window has the Graphics setting: Low brings back
+plain frosted glass.
+
 ## Pages
 
 | URL | File | Script |

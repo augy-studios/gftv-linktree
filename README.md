@@ -17,7 +17,7 @@ GFTV staff moderate pages from a dashboard at `/admin`.
 | `tools/animal-list.mjs` | The Animals tab: one icon per animal (271) by group, each picked from IconOven, UIX Icons, Health Icons (MIT), Lucide Lab (ISC), Material Design Icons, IconPark (Apache-2.0) or Game-icons.net (CC BY 3.0, authors listed), plus five drawn for the site. `tools/animal-icons.mjs` resizes them to the site's 24 by 24 drawings. |
 | `SETUP.md` | Step-by-step setup, including the Telegram bot and email. |
 | `TURNSTILE-SETUP.md` | Setting up Cloudflare Turnstile on sign-up, sign-in, password reset and reports. |
-| `gftv-theme.md`, `gftv-official.md`, `update-bar-spec.md`, `i18n-retrofit-spec.md`, `telethon-richmessage-retrofit.md`, `gftv-retrofit-*.md`, `email-verification.md` (in `docs/`) | The GFTV specifications this site follows. |
+| `gftv-theme.md`, `gftv-official.md`, `update-bar-spec.md`, `i18n-retrofit-spec.md`, `telethon-richmessage-retrofit.md`, `gftv-retrofit-*.md`, `email-verification.md`, `liquid-glass-spec.md` (in `docs/`) | The GFTV specifications this site follows. |
 | `gftv-flag.png`, `PROXIMA NOVA FONT.woff2` | Source assets. The site uses a 72 by 48 copy of the flag and a renamed copy of the font. |
 
 ## Setting it up

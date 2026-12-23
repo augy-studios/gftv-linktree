@@ -225,11 +225,17 @@ img, svg { display: block; max-width: 100%; }
 
 /* glass primitive */
 .glass-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--card-shadow);
+}
+
+/* The dialogs keep their glass. js/glass.js makes it liquid. */
+.glass-card:where(.modal) {
   background: var(--surface);
   backdrop-filter: blur(var(--glass-blur)) saturate(150%);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(150%);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
   box-shadow: var(--shadow) 0 8px 24px, inset 0 1px 0 var(--glass-highlight);
 }
 
@@ -2298,3 +2304,20 @@ button.con-pill:focus-visible { outline: 2px solid var(--focus-ring); outline-of
 /* The admin Furcons tab: the date tile in a smaller size, and how many cons each year tab gave. */
 .stat.stat-date .value { font-size: 1.125rem; line-height: 1.3; }
 .furcon-years { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; margin-top: 0.6rem; list-style: none; font-size: 0.875rem; }
+
+/* Liquid glass, per docs/liquid-glass-spec.md. */
+:root { --brand-ink: var(--brand-dark); }
+/* The toast keeps its own colour under its text. */
+.toast { --lens-tint: color-mix(in srgb, var(--brand-dark) 90%, transparent); }
+
+/* Dimming only. A blur or a fade here would blind the dialog's own glass. */
+.liquid-glass .modal-backdrop {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  transition: background-color var(--motion) ease, visibility 0s;
+}
+.liquid-glass .modal-backdrop.hidden {
+  opacity: 1;
+  background-color: transparent;
+  transition: background-color var(--motion) ease, visibility 0s var(--motion);
+}

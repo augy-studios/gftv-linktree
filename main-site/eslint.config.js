@@ -79,6 +79,7 @@ export default [
       'js/prepaint.js',
       'js/official-bar.js',
       'js/update-bar.js',
+      'js/glass-page.js',
       'js/icon-data.js',
       'js/icon-sets/',
       'api/_lib/icon-set-names.js',
